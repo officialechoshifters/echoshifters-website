@@ -1,0 +1,13 @@
+AI & CULTURE:
+
+A developer describes the gap between an AI's knowledge and human experience using philosophical concepts. The analogy compares AI to a prisoner reading books about life while humans live it.
+
+The analogy stems from Mary's Room, a thought experiment in philosophy of mind. It suggests AI has memorized vast information but lacks embodied experience. A trillion-parameter language model has read everything but never felt a hot stove or understood the physicality of programming.
+
+The developer explains that programming is a craft requiring transfer of understanding, not just static code. Standard AI models map finished code (Have) to itself, missing the historical context and reasoning (Be) behind it.
+
+The developer identifies as aphantasic, meaning they cannot visualize images in their mind. They describe coding as kinetic motion, using physical gestures to map software structures mentally.
+
+The insight reveals a deeper tension: AI processes static information while humans experience dynamic, embodied knowledge. This gap explains why AI struggles with creative problem-solving that requires contextual understanding.
+
+To read more about it: https://dev.to/gde/the-prisoner-in-the-library-marys-room-aphantasic-code-in-motion-and-the-two-track-magical-4o1e

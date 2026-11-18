@@ -144,6 +144,29 @@ Check the live index at `https://<your-site>.netlify.app/media/index.json`.
 `ig-sync-manual` for on-demand runs, or the *Run now* button on the Netlify
 Functions page.)
 
+### Check Instagram's publishing quota
+From this folder, run:
+
+```bash
+npm run instagram:rate-limit
+```
+
+It queries Meta's `/{ig-user-id}/content_publishing_limit` edge with the
+`IG_USER_ID` and `IG_ACCESS_TOKEN` from `.env` (or the process environment),
+then prints the documented rolling-window usage and, if that quota is full, an
+estimated time when the oldest counted posts roll out. To refresh the result
+every minute:
+
+```bash
+npm run instagram:rate-limit --watch 60
+```
+
+This is **not an exact unblock clock**: the endpoint reports the documented
+publishing quota, but Meta may separately apply app/account-level or temporary
+rate limits. Those errors often do not include a reset timestamp. When Meta
+sends an HTTP `Retry-After` header, the script reports it; otherwise it tells
+you that an exact finish time isn't exposed rather than guessing.
+
 ## Notes & limits
 
 - **Very old posts may be skipped.** Instagram's `media_url` (the download link)

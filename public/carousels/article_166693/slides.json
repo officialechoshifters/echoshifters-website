@@ -1,0 +1,248 @@
+{
+  "renderer": "comfyui",
+  "category": "sports",
+  "published_at": "2026-11-15T13:43:03",
+  "image_url": "https://media-cldnry.s-nbcnews.com/image/upload/t_social_share_1200x630_center,f_auto,q_auto:best/mpx/2704722219/2026_11/1794750941844_tdy_sun_spacex_rocket_261115_S3_1920x1080-3q9tf3.jpg",
+  "texts": {
+    "title_text": "SpaceX catches Starship upper stage midair for first time during return to Earth",
+    "slide_2_text": "The spacecraft completed a 22-hour journey before descending upright and being caught as planned.",
+    "slide_3_text": "A commentator shouted 'Can you believe it?' as the crowd reacted to the successful capture.",
+    "slide_5_text": "This success demonstrates SpaceX's growing capability in reusable rocket technology for cost-effective missions."
+  },
+  "prompts": {
+    "title_prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: SpaceX catches Starship upper stage midair for first time during return to Earth (never as visible words).\nVisual evidence mode: material_consequence.\nShow: Starship upper stage.\nVisible state/action: midair catch by SpaceX vehicle.\nSetting: open sky above launch site.\nComposition: centered, high angle view; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+    "slide_2_prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: The spacecraft completed a 22-hour journey before descending upright and being caught as planned. (never as visible words).\nVisual evidence mode: material_consequence.\nShow: spacecraft landing footprint.\nVisible state/action: freshly formed indentation in landing surface.\nSetting: Starbase, Texas launch site.\nComposition: wide shot, ground-level perspective, showing the footprint in context of the surrounding desert landscape; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+    "slide_3_prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: A commentator shouted 'Can you believe it?' as the crowd reacted to the successful capture. (never as visible words).\nVisual evidence mode: anonymous_human_process.\nShow: crowd reaction.\nVisible state/action: people standing and reacting with raised arms and open mouths.\nSetting: sports stadium.\nComposition: {composition}; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+    "slide_5_prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: This success demonstrates SpaceX's growing capability in reusable rocket technology for cost-effective missions. (never as visible words).\nVisual evidence mode: material_consequence.\nShow: reusable rocket booster.\nVisible state/action: resting securely on launch pad.\nSetting: Starbase, Texas launch pad.\nComposition: {composition}; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure."
+  },
+  "topic": "POLITICS & TECHNOLOGY",
+  "topic_scores": {
+    "AI": 98,
+    "BUSINESS": 26,
+    "CULTURE": 91,
+    "FINANCE": 59,
+    "HEALTH": 65,
+    "LIFESTYLE": 91,
+    "POLITICS": 100,
+    "SCIENCE": 99,
+    "SPORTS": 99,
+    "TECHNOLOGY": 100,
+    "ENVIRONMENT": 70
+  },
+  "seeds": {
+    "title_text": 123392028,
+    "slide_1_text": 349179395,
+    "slide_2_text": 820429083,
+    "slide_3_text": 781269922,
+    "slide_4_text": 242163532,
+    "slide_5_text": 321064482
+  },
+  "visual_plans": {
+    "title_text": {
+      "overlay_facts": [
+        "SpaceX",
+        "catches",
+        "Starship upper stage",
+        "midair",
+        "first time",
+        "return to Earth"
+      ],
+      "evidence_mode": "material_consequence",
+      "central_visual_subject": "Starship upper stage",
+      "visible_action_or_state": "midair catch by SpaceX vehicle",
+      "setting": "open sky above launch site",
+      "composition": "centered, high angle view",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "identifiable people",
+        "famous landmarks",
+        "historic event",
+        "archival footage",
+        "text or documents"
+      ],
+      "distinct_from_prior_slides": "no prior slides",
+      "recognizable_subject": "",
+      "role": "hook",
+      "fallback": false
+    },
+    "slide_1_text": {
+      "overlay_facts": [
+        "SpaceX",
+        "Starship's upper stage",
+        "mechanical arms",
+        "launch tower",
+        "Starbase, Texas",
+        "historic first"
+      ],
+      "evidence_mode": "institutional_environment",
+      "central_visual_subject": "mechanical arms securing Starship upper stage",
+      "visible_action_or_state": "mechanical arms securely gripping Starship upper stage",
+      "setting": "Starbase, Texas launch tower",
+      "composition": "{composition}",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "specific SpaceX personnel",
+        "historical footage",
+        "Starship mid-air",
+        "non-existent Starbase structure"
+      ],
+      "distinct_from_prior_slides": "Slide 1 showed midair catch; this slide shows mechanical arms securing upper stage at launch tower",
+      "recognizable_subject": "",
+      "role": "context",
+      "fallback": false
+    },
+    "slide_2_text": {
+      "overlay_facts": [
+        "spacecraft",
+        "completed",
+        "22-hour journey",
+        "descending upright",
+        "caught as planned"
+      ],
+      "evidence_mode": "material_consequence",
+      "central_visual_subject": "spacecraft landing footprint",
+      "visible_action_or_state": "freshly formed indentation in landing surface",
+      "setting": "Starbase, Texas launch site",
+      "composition": "wide shot, ground-level perspective, showing the footprint in context of the surrounding desert landscape",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "Starship upper stage",
+        "mechanical arms",
+        "midair catch",
+        "SpaceX vehicle"
+      ],
+      "distinct_from_prior_slides": "avoids repeating Slide 1's midair catch and Slide 2's mechanical arms; focuses on the physical consequence of the landing rather than the catching mechanism",
+      "recognizable_subject": "",
+      "role": "mechanism",
+      "fallback": false
+    },
+    "slide_3_text": {
+      "overlay_facts": [
+        "commentator",
+        "crowd",
+        "successful capture"
+      ],
+      "evidence_mode": "anonymous_human_process",
+      "central_visual_subject": "crowd reaction",
+      "visible_action_or_state": "people standing and reacting with raised arms and open mouths",
+      "setting": "sports stadium",
+      "composition": "{composition}",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "specific commentator",
+        "specific sport",
+        "specific stadium",
+        "specific team",
+        "specific moment of capture"
+      ],
+      "distinct_from_prior_slides": "no mechanical arms, no spacecraft, no launch site, no indented landing surface",
+      "recognizable_subject": "",
+      "role": "impact",
+      "fallback": false
+    },
+    "slide_4_text": {
+      "overlay_facts": [
+        "The booster exploded minutes after liftoff",
+        "forcing it to land in the ocean instead of being secured"
+      ],
+      "evidence_mode": "material_consequence",
+      "central_visual_subject": "booster debris",
+      "visible_action_or_state": "floating in the ocean",
+      "setting": "ocean near launch site",
+      "composition": "{composition}",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "a specific person",
+        "a specific location beyond the ocean",
+        "a successful catch",
+        "a documented event"
+      ],
+      "distinct_from_prior_slides": "avoids the launch site, mechanical arms, crowd reaction, and footprint used in earlier slides",
+      "recognizable_subject": "",
+      "role": "conclusion",
+      "fallback": false
+    },
+    "slide_5_text": {
+      "overlay_facts": [
+        "SpaceX",
+        "reusable rocket technology",
+        "cost-effective missions"
+      ],
+      "evidence_mode": "material_consequence",
+      "central_visual_subject": "reusable rocket booster",
+      "visible_action_or_state": "resting securely on launch pad",
+      "setting": "Starbase, Texas launch pad",
+      "composition": "{composition}",
+      "lower_third_reserve": true,
+      "must_not_imply": [
+        "specific mission name",
+        "exact launch date",
+        "identifiable SpaceX personnel",
+        "rocket launch in progress",
+        "space debris",
+        "unrelated sports equipment"
+      ],
+      "distinct_from_prior_slides": "avoids Slide 1's midair catch, Slide 2's mechanical arms, Slide 3's landing footprint, Slide 4's crowd reaction, Slide 5's ocean debris",
+      "recognizable_subject": "",
+      "role": "outro",
+      "fallback": false
+    }
+  },
+  "deck": [
+    {
+      "id": "title_text",
+      "kind": "image",
+      "file": "article_166693_title.png",
+      "text": "SpaceX catches Starship upper stage midair for first time during return to Earth",
+      "prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: SpaceX catches Starship upper stage midair for first time during return to Earth (never as visible words).\nVisual evidence mode: material_consequence.\nShow: Starship upper stage.\nVisible state/action: midair catch by SpaceX vehicle.\nSetting: open sky above launch site.\nComposition: centered, high angle view; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+      "user_source": "",
+      "background_file": "",
+      "fixed": false,
+      "slot": false
+    },
+    {
+      "id": "slide_2_text",
+      "kind": "image",
+      "file": "article_166693_slide_2.png",
+      "text": "The spacecraft completed a 22-hour journey before descending upright and being caught as planned.",
+      "prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: The spacecraft completed a 22-hour journey before descending upright and being caught as planned. (never as visible words).\nVisual evidence mode: material_consequence.\nShow: spacecraft landing footprint.\nVisible state/action: freshly formed indentation in landing surface.\nSetting: Starbase, Texas launch site.\nComposition: wide shot, ground-level perspective, showing the footprint in context of the surrounding desert landscape; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+      "user_source": "",
+      "background_file": "",
+      "fixed": false,
+      "slot": false
+    },
+    {
+      "id": "slide_3_text",
+      "kind": "image",
+      "file": "article_166693_slide_3.png",
+      "text": "A commentator shouted 'Can you believe it?' as the crowd reacted to the successful capture.",
+      "prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: A commentator shouted 'Can you believe it?' as the crowd reacted to the successful capture. (never as visible words).\nVisual evidence mode: anonymous_human_process.\nShow: crowd reaction.\nVisible state/action: people standing and reacting with raised arms and open mouths.\nSetting: sports stadium.\nComposition: {composition}; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+      "user_source": "",
+      "background_file": "",
+      "fixed": false,
+      "slot": false
+    },
+    {
+      "id": "slide_5_text",
+      "kind": "image",
+      "file": "article_166693_slide_5.png",
+      "text": "This success demonstrates SpaceX's growing capability in reusable rocket technology for cost-effective missions.",
+      "prompt": "Rendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.\n\nVertical 4:5 editorial-news photograph.\n\nMeaning to communicate: This success demonstrates SpaceX's growing capability in reusable rocket technology for cost-effective missions. (never as visible words).\nVisual evidence mode: material_consequence.\nShow: reusable rocket booster.\nVisible state/action: resting securely on launch pad.\nSetting: Starbase, Texas launch pad.\nComposition: {composition}; place the meaningful action in the upper and middle frame and retain a calm, uncluttered lower third for a separately composited headline.\nThe photograph must fill the ENTIRE canvas edge to edge — the calm lower third stays fully photographic (floor, ground, surface, texture), never a blank band or solid panel; no text panel, caption box, strip, or box of lettering of any kind may appear anywhere in the frame, because the headline is later composited directly on top of the photo.\n\nThis is a restrained illustrative documentary image, not a reconstruction, archival photograph, or proof that an unobserved event occurred.\nNatural occupancy: if the setting is a place whose real-life function is busy — a courtroom in session, a parliament, an office, a station, a market, a school, a stadium — render the anonymous people who would normally be there, individually varied (no repeated faces, poses, or clothing), no identifiable or famous individuals. Do NOT show such an environment artificially empty or deserted: an empty venue reads as a factual distortion. Only depict it empty when the overlay itself describes an absence, vacancy, or aftermath.\nEra & mood: present-day sports; current venues, equipment, and athletic settings Every object, machine, vehicle, building, and piece of equipment in the frame must be current-era and consistent with this world — no anachronistic, outdated, or retro props that the topic vibe contradicts.\nMake the frame creative, remarkable, and iconic: ONE dominant, instantly readable subject specific to the overlay, an unexpected but believable editorial angle, bold composition, striking natural light, rich texture, and a decisive-moment feel. Avoid generic stock-photo setups, empty rooms, empty tables, blank notebooks, or isolated props when a real subject or active scene fits the text. Never invent facts, actions, or drama.\nDo not depict recognizable public figures, famous locations, text, signage, documents, notes, papers, any object covered in dense writing or symbols, charts, UI, screens, numbers, gore, or sensational drama. For any person shown: never crop or cut a face in half at the frame edge — render a full-body shot with a complete face, or frame without the head.\nThe photograph fills the ENTIRE canvas edge to edge with real subject matter: no blank zone, solid panel, empty band, margin, or reserved text area anywhere, and never a photo with a separate caption box, strip, or box of text — the final slide is ONE single continuous photograph.\n\nRendered-text rule (hard): the scene is clean — NO letters, words, numbers, logos, captions, signage, charts, or any legible writing anywhere in the frame. Any object that would normally carry writing (a screen, document, newspaper, sign, badge, label) appears blank, closed, turned away, out of focus, or replaced by a clean equivalent. Text that is unreadable but visibly present still counts as a failure.",
+      "user_source": "",
+      "background_file": "",
+      "fixed": false,
+      "slot": false
+    },
+    {
+      "id": "fixed_last_image",
+      "kind": "image",
+      "file": "fixed_last.png",
+      "text": "",
+      "prompt": "",
+      "user_source": "",
+      "background_file": "",
+      "fixed": true,
+      "slot": false
+    }
+  ]
+}

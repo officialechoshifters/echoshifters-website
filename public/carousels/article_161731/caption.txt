@@ -1,0 +1,11 @@
+SCIENCE & TECHNOLOGY:
+
+SpaceX's Starship reached Earth's orbit during its 15th test flight, but the booster recovery attempt failed due to an unspecified issue. The mission aimed to achieve the first fully reusable rocket system by capturing both the Starship and its Super Heavy booster, a critical step toward lowering launch costs.
+
+The 124-meter rocket lifted off from Starbase in Texas on November 13, separating into two stages mid-flight. SpaceX redirected the booster to an offshore splashdown after a technical problem, causing a fireball upon impact in the Gulf of Mexico. Starship successfully entered orbit, expected to complete 14 global circuits before returning Saturday.
+
+Aerospace expert Clayton Swope described the outcome as a 'mixed bag,' noting Starship's orbital success mirrors previous tests. NASA Administrator Jared Isaacman praised the launch without addressing the booster setback. SpaceX emphasized that recovery depends on passing multiple system checks, with contingency plans for ocean splashdowns if needed.
+
+The company continues to advance production, now building a Starship every two weeks and a booster every four weeks. Fuel transfer challenges in orbit remain a hurdle for future lunar and Mars missions, though Starlink satellite deployment proceeded as planned.
+
+SpaceX's vision hinges on mastering orbital refueling—a prerequisite for deep-space travel—while balancing rapid manufacturing with complex test flights.

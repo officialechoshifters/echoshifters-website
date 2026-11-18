@@ -8,7 +8,8 @@
     "build": "vite build && node scripts/strip-dist-text.mjs",
     "preview": "vite preview",
     "deploy": "node deploy.mjs",
-    "deploy:watch": "node watch-deploy.mjs"
+    "deploy:watch": "node watch-deploy.mjs",
+    "instagram:rate-limit": "node scripts/instagram-rate-limit.mjs"
   },
   "devDependencies": {
     "netlify-cli": "^27.4.2",
