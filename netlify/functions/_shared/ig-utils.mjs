@@ -52,20 +52,49 @@ export async function writeIndex(carousels) {
 // Tombstones: media ids that were once synced and later deleted on Instagram.
 // The /content/* function uses them to hide static copies of deleted posts
 // (static entries carry `post.media_id` but cannot be edited by the sync).
+// Each record keeps a short id, the time it was recorded, and why — the sync
+// uses `at` to spot tombstones recorded off a faulty media listing.
 const TOMBSTONES_KEY = 'config/deleted-media-ids'
 const TOMBSTONES_CAP = 1000
 
-export async function readDeletedMediaIds() {
-  const raw = await store().get(TOMBSTONES_KEY, { type: 'json' }).catch(() => null)
-  return raw && Array.isArray(raw.ids) ? raw.ids : []
+// Instagram has used two timestamp shapes over time; both parse to ms.
+export function asTimestamp(value) {
+  const t = Date.parse(String(value || ''))
+  return Number.isFinite(t) ? t : 0
 }
 
-export async function addDeletedMediaIds(ids) {
+export async function readDeletedMediaIds() {
+  const raw = await store().get(TOMBSTONES_KEY, { type: 'json' }).catch(() => null)
+  if (!raw || !Array.isArray(raw.ids)) return []
+  // Records are { id, at, reason }; ids written before that shape are strings.
+  return raw.ids
+    .map((entry) => (typeof entry === 'object' && entry !== null ? { id: String(entry.id), at: Number(entry.at) || 0, reason: entry.reason || '' } : { id: String(entry), at: 0, reason: '' }))
+    .filter((entry) => entry.id && entry.id !== 'undefined' && entry.id !== 'null')
+}
+
+export async function addDeletedMediaIds(ids, reason = 'deleted') {
   if (!ids.length) return
   const s = store()
-  const merged = [...new Set([...(await readDeletedMediaIds()), ...ids.map(String)])]
+  const existing = await readDeletedMediaIds()
+  const byId = new Map(existing.map((entry) => [entry.id, entry]))
+  const now = Date.now()
+  for (const id of ids.map(String)) {
+    if (!id || id === 'undefined' || id === 'null') continue
+    if (!byId.has(id)) byId.set(id, { id, at: now, reason })
+  }
   // Newest deletions matter most; cap the list so it cannot grow forever.
-  await s.setJSON(TOMBSTONES_KEY, { ids: merged.slice(-TOMBSTONES_CAP) })
+  await s.setJSON(TOMBSTONES_KEY, { ids: [...byId.values()].slice(-TOMBSTONES_CAP) })
+}
+
+// Replaces the tombstone list wholesale (used by the mirror reset).
+export async function writeDeletedMediaIds(records) {
+  const byId = new Map()
+  for (const record of records) {
+    const id = String(record.id)
+    if (!id || id === 'undefined' || id === 'null') continue
+    byId.set(id, { id, at: Number(record.at) || Date.now(), reason: record.reason || 'removed' })
+  }
+  await store().setJSON(TOMBSTONES_KEY, { ids: [...byId.values()].slice(-TOMBSTONES_CAP) })
 }
 
 const TOPIC_CATALOG = ['AI', 'Business', 'Culture', 'Finance', 'Health', 'Lifestyle', 'Politics', 'Science', 'Sports', 'Technology', 'Environment']
@@ -99,6 +128,18 @@ export function mediaKey(mediaId, slideIndex, mediaType) {
 
 export function mediaUrlFor(key) {
   return `${BLOB_PREFIX}${key}`
+}
+
+// An index entry is only usable when every slide of the post was copied and
+// has a file. Entries that failed halfway (a video with no poster, a carousel
+// missing frames) are re-ingested by the next sync instead of sitting broken
+// on the site forever.
+export function mediaEntryIsComplete(entry) {
+  const slides = Array.isArray(entry?.slides) ? entry.slides : []
+  if (!slides.length) return false
+  if (Number(entry?.missing_slides) > 0) return false
+  if (!slides.every((slide) => slide && slide.file)) return false
+  return true
 }
 
 // Deletes every blob belonging to one synced carousel (slides + caption).
@@ -179,7 +220,7 @@ export async function fetchIgMedia(mediaId, token) {
     throw new Error(`Graph API error for ${mediaId}: ${JSON.stringify(data.error || data)}`)
   }
   if (data.media_type === 'CAROUSEL_ALBUM') {
-    const childrenParams = new URLSearchParams({ fields: 'media_type,media_url,id', access_token: token })
+    const childrenParams = new URLSearchParams({ fields: 'media_type,media_url,thumbnail_url,id', access_token: token })
     const childrenResponse = await fetch(`https://graph.instagram.com/${mediaId}/children?${childrenParams}`)
     const childrenData = await childrenResponse.json()
     if (childrenResponse.ok && Array.isArray(childrenData.data)) {
@@ -188,7 +229,7 @@ export async function fetchIgMedia(mediaId, token) {
     if (!Array.isArray(data.children) || !data.children.length) {
       // Fallback: nested expansion, in case the children edge is unavailable.
       const nestedParams = new URLSearchParams({
-        fields: 'id,media_type,children{media_type,media_url}',
+        fields: 'id,media_type,children{media_type,media_url,thumbnail_url}',
         access_token: token,
       })
       const nested = await fetch(`https://graph.instagram.com/${mediaId}?${nestedParams}`).then((r) => r.json())
@@ -197,4 +238,14 @@ export async function fetchIgMedia(mediaId, token) {
     }
   }
   return data
+}
+
+// How many posts the account actually holds. The media list can expose fewer
+// than this (that is how a sync gap becomes visible instead of silent).
+export async function fetchAccountMediaCount(userId, token) {
+  const params = new URLSearchParams({ fields: 'media_count', access_token: token })
+  const response = await fetch(`https://graph.instagram.com/${userId}?${params}`)
+  const data = await response.json().catch(() => ({}))
+  const count = Number(data?.media_count)
+  return response.ok && !data.error && Number.isFinite(count) ? count : null
 }

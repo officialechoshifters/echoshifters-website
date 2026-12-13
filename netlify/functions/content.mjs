@@ -18,9 +18,19 @@
 // is served from the generated module, so the live Netlify Blobs index (used
 // by /media/*) is the only part that needs reading at request time.
 
-import { store, readDeletedMediaIds } from './_shared/ig-utils.mjs'
+import { store, readDeletedMediaIds, addDeletedMediaIds } from './_shared/ig-utils.mjs'
 import { requireSession } from './_shared/clerk-verify.mjs'
 import { CAROUSELS_INDEX, ARTICLES } from './_shared/static-content.mjs'
+
+// A post that left Instagram is only hidden when the deletion was recorded
+// after the post was published. Older records come from a faulty media listing
+// (see the sync) and must not hide a live post forever.
+function isHidingTombstone(record, publishedAt) {
+  const recordedAt = Number(record?.at) || 0
+  const postedAt = Date.parse(String(publishedAt || '')) || 0
+  if (recordedAt && postedAt) return postedAt <= recordedAt
+  return true
+}
 
 export const config = { path: '/content/*' }
 
@@ -43,7 +53,13 @@ function mergedCarousels(igCarousels, deletedMediaIds) {
   // An empty IG index (fresh store, sync not run yet) proves nothing about
   // deletions — skip the filter so the feed can never wipe itself out.
   const liveIds = igCarousels.length ? new Set(igCarousels.map((c) => String(c.id))) : null
-  const tombstones = new Set(deletedMediaIds)
+  const tombstones = new Map(deletedMediaIds.map((record) => [String(record.id), record]))
+  const isDeleted = (mediaId) => {
+    const record = tombstones.get(mediaId)
+    if (!record) return false
+    const entry = staticCarousels.find((c) => String(c.post?.media_id || '') === mediaId)
+    return isHidingTombstone(record, entry?.post?.posted_at || entry?.created_at)
+  }
   // A static copy linked to an Instagram post (post.media_id) is hidden when:
   //   - the post was deleted on Instagram (recorded as a tombstone), or
   //   - the sync's own mirror entry exists — it is the canonical copy and
@@ -53,7 +69,7 @@ function mergedCarousels(igCarousels, deletedMediaIds) {
   const visibleStatic = staticCarousels.filter((c) => {
     const mediaId = c.post?.media_id ? String(c.post.media_id) : null
     if (!mediaId) return true
-    return !tombstones.has(mediaId) && !(liveIds && liveIds.has(mediaId))
+    return !isDeleted(mediaId) && !(liveIds && liveIds.has(mediaId))
   })
   // The sync's mirror copy carries only what Instagram returns (slides + raw
   // caption), while the static copy additionally has the authored title and the
@@ -82,7 +98,8 @@ function articleEntry(id, igCarousels, deletedMediaIds = []) {
   // mirror entry exists; show it otherwise (unsynced-but-live posts included).
   const mediaId = indexEntry?.post?.media_id ? String(indexEntry.post.media_id) : null
   if (mediaId) {
-    if (deletedMediaIds.includes(mediaId)) return null
+    const record = deletedMediaIds.find((r) => String(r.id) === mediaId)
+    if (record && isHidingTombstone(record, indexEntry?.post?.posted_at || indexEntry?.created_at)) return null
     if (igCarousels.some((c) => String(c.id) === mediaId)) return null
   }
   // Article ids in the index are bare ids (e.g. "50809" or an IG id); the

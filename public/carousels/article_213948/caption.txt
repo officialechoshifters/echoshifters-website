@@ -1,9 +1,0 @@
-AI & POLITICS:
-
-U.S. senators subpoenaed Nvidia's board after CEO Jensen Huang admitted his company's chips were smuggled into China. Lawmakers pressed Huang during a hearing about how AI chips reached Chinese entities, including Megaspeed, which U.S. officials accuse of smuggling. The Commerce Secretary and board members face mandatory testimony.
-
-Huang revealed his relationship with Alice Huang, an executive at Megaspeed, began in 2024 and continued despite Nvidia placing the firm on a restricted list. Senators criticized his delayed awareness of geopolitical risks, questioning his leadership as the company's role in national security grew. Democrats plan heightened scrutiny once they control Congress in January.
-
-National security agencies warn AI threatens encryption standards, jeopardizing internet security and private communications. Experts urge faster adoption of post-quantum cryptography, yet 80% of online services still rely on outdated systems. Transitioning to new protocols remains costly and complex.
-
-Recent strikes in the Gulf region have heightened fears of wider conflict. Syrian and Saudi officials reported accidental deaths during training, while Houthi attacks on oil tankers increased. U.S. military actions against Iranian drones aim to stabilize energy markets, but regional tensions persist. Israeli political figures may influence whether military action against Iran proceeds, with some leaders opposing renewed hostilities.

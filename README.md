@@ -167,6 +167,51 @@ rate limits. Those errors often do not include a reset timestamp. When Meta
 sends an HTTP `Retry-After` header, the script reports it; otherwise it tells
 you that an exact finish time isn't exposed rather than guessing.
 
+## Renewing the Instagram token (when posts stop appearing)
+
+Instagram access tokens expire after 60 days and can also be invalidated earlier
+(password change, security reset, revoked permissions). When that happens the
+scheduled sync cannot read the account and new posts stop arriving. The daily
+`ig-token-refresh` function and the 5-minute `ig-sync` function both log the
+failure (`error code 190`) with this same fix:
+
+1. Open the Meta app dashboard → **Instagram → API setup with Instagram
+   business login** and click **Generate token** next to the account.
+2. Exchange it for a long-lived (60-day) token:
+   ```bash
+   curl "https://graph.instagram.com/access_token?grant_type=ig_exchange_token&client_secret=<APP_SECRET>&access_token=<SHORT_LIVED_TOKEN>"
+   ```
+3. Netlify → **Site configuration → Environment variables** → update
+   `IG_ACCESS_TOKEN` (and `IG_USER_ID` if the dashboard shows a different id).
+4. Trigger a sync to confirm. With a valid token in `.env.local`, run
+   `node scripts/_renew-check.mjs` (validates the token and lists the newest
+   posts); on the live site open
+   `https://echoshifters.com/.netlify/functions/ig-sync-manual?ig_debug=1&token=<IG_SYNC_TOKEN>`.
+   The debug output shows the account that answers, the newest 5 posts, and the
+   account's real `media_count` — compare that number with the posts the site
+   shows to see whether anything is missing.
+
+## How the sync keeps every post
+
+- Every 5 minutes the sync fetches the account's full media list. A post that
+  is missing from that list is only removed when it is not brand new, so a
+  delivery lag never hides a fresh post.
+- Entries whose media failed halfway are downloaded again automatically.
+- Hand-made reels/videos are imported with their poster frame; if the copied
+  video is not playable the player falls back to Instagram's own video link.
+- Tombstones (posts removed on purpose) carry the time they were recorded. A
+  tombstone that is older than the post it mentions is ignored and reported in
+  the run result (`refused_tombstones`).
+- If Instagram reports more media (`media_count`) than the media list exposes,
+  the run result says so (`missing_from_instagram_list`) instead of pretending
+  everything was imported.
+
+An optional webhook (`netlify/functions/ig-webhook.mjs`) makes new posts appear
+immediately instead of within 5 minutes. Set `IG_WEBHOOK_VERIFY_TOKEN` in Netlify
+and use it as the verify token in the Meta dashboard Webhooks page, with the
+callback URL `https://echoshifters.com/.netlify/functions/ig-webhook`; set
+`IG_APP_SECRET` to have the payload signatures verified.
+
 ## Notes & limits
 
 - **Very old posts may be skipped.** Instagram's `media_url` (the download link)

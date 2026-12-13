@@ -8,12 +8,32 @@
 // successfully ingested post, so the next scheduled run (every 5 minutes)
 // resumes exactly where the previous one stopped. Nothing is ever lost to a
 // timeout.
+//
+// Every pass re-verifies each indexed entry against Instagram's current media
+// list: an entry whose post disappeared (deleted, or the account was switched)
+// is dropped, and an entry whose slides are missing is downloaded again. That
+// makes the mirror self-healing instead of a one-way append.
+//
+// Posts are imported from ALL media types (images, carousels, and reels/videos
+// posted by hand). Only a full reels tab that Instagram does not expose as
+// media can be missed; the sync reports those gaps via `media_count`.
 
-import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption } from './ig-utils.mjs'
+import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount } from './ig-utils.mjs'
+
+// A token rejected by Instagram (expired, invalidated, revoked) is the single
+// most common reason posts stop arriving. Every run reports it explicitly so
+// it shows up in the function log instead of failing silently.
+function tokenProblem(errorBody) {
+  const error = errorBody?.error || {}
+  if (error.code === 190) return 'The Instagram access token is expired or was revoked. Generate a new token (see README · “Renewing the Instagram token”) and update IG_ACCESS_TOKEN.'
+  if (error.code === 4 || error.code === 17 || error.code === 32) return 'The Instagram API rate limit was hit; the next scheduled run retries automatically.'
+  return 'The Instagram API returned an error (see detail).'
+}
 
 export async function runSync(options = {}) {
   const maxMs = typeof options.maxMs === 'number' && options.maxMs >= 0 ? options.maxMs : 25000
   const startedAt = Date.now()
+  const force = options.force === true
 
   const token = await getIgToken()
   if (!token) return { ok: false, status: 500, body: { error: 'IG_ACCESS_TOKEN is not configured.' } }
@@ -38,7 +58,8 @@ export async function runSync(options = {}) {
     const response = await fetch(`https://graph.instagram.com/${userId}/media?${params}`)
     const data = await response.json()
     if (!response.ok || data.error) {
-      return { ok: false, status: 502, body: { error: `Instagram API error: ${JSON.stringify(data.error || data)}` } }
+      const error = data.error || {}
+      return { ok: false, status: 502, body: { error: `Instagram API error: ${JSON.stringify(error)}`, error_code: error.code ?? null, hint: tokenProblem(data) } }
     }
     if (Array.isArray(data.data)) allItems.push(...data.data)
     if (allItems.length >= MAX_MEDIA_SCANNED) break
@@ -71,26 +92,59 @@ export async function runSync(options = {}) {
   // removing them). Drop entries from other accounts up front instead.
   const foreign = existing.filter((entry) => String(entry.account) !== account)
   if (foreign.length) {
-    for (const entry of foreign) {
+    // Re-check a few of them on the current account first: if at least one is
+    // visible here, IG_USER_ID only changed shape (e.g. app-scoped id) and the
+    // mirror is NOT another account's grid — dropping all of it would wipe and
+    // re-download every post for no reason.
+    let confirmedForeign = false
+    for (const entry of foreign.slice(0, 3)) {
       try {
-        await deleteCarouselBlobs(entry)
+        const details = await fetchIgMedia(entry.id, token)
+        if (details && !details.error && !details.message) { confirmedForeign = false; break }
+        confirmedForeign = true
       } catch {
-        /* index removal still happens; an orphaned blob is harmless */
+        confirmedForeign = true
       }
     }
-    existing = existing.filter((entry) => String(entry.account) === account)
-    await writeIndex(existing)
+    if (confirmedForeign) {
+      for (const entry of foreign) {
+        try {
+          await deleteCarouselBlobs(entry)
+        } catch {
+          /* index removal still happens; an orphaned blob is harmless */
+        }
+      }
+      existing = existing.filter((entry) => String(entry.account) === account)
+      await writeIndex(existing)
+    } else {
+      // Same account, different id spelling: re-stamp so the account tag stays
+      // consistent and no later run treats these posts as foreign again.
+      for (const entry of existing) if (String(entry.account) !== account) entry.account = account
+      await writeIndex(existing)
+    }
   }
 
   // Tombstones are authoritative deletions: a media id recorded here (because
   // it was deleted on Instagram, or wiped from the site on purpose) must never
   // be re-imported by the sync. This is checked outside the listIsComplete
   // guard — tombstones are explicit, not inferred from the media list.
-  const tombstoned = new Set((await readDeletedMediaIds()).map(String))
+  const tombstoned = new Map((await readDeletedMediaIds()).map((record) => [String(record.id), record]))
+  const staleTombstones = []
   if (tombstoned.size) {
     const kept = []
     for (const entry of existing) {
-      if (tombstoned.has(String(entry.id))) {
+      const record = tombstoned.get(String(entry.id))
+      if (record) {
+        // A tombstone only describes a deletion that happened after the post
+        // was published. When the post is newer than the record, the tombstone
+        // came from a faulty listing — keep the post and report it.
+        const recordedAt = Number(record.at) || 0
+        const postedAt = asTimestamp(entry.timestamp)
+        if (recordedAt && postedAt && postedAt > recordedAt) {
+          staleTombstones.push(entry.id)
+          kept.push(entry)
+          continue
+        }
         try {
           await deleteCarouselBlobs(entry)
         } catch {
@@ -111,6 +165,12 @@ export async function runSync(options = {}) {
   // sync (ids are the Graph API media ids) are eligible — static carousels
   // never enter this index. Guarded by `listIsComplete`: if the fetch above
   // was cut short, deleting would be guessing, so we skip instead.
+  //
+  // A post missing from the list is only treated as deleted when it really is
+  // old (Instagram always lists recent media). A brand-new post that the list
+  // does not contain yet is a delivery lag, not a deletion — dropping it would
+  // hide it until the next full sync and record a tombstone.
+  const FRESH_MS = 6 * 60 * 60 * 1000
   const pruned = []
   if (listIsComplete) {
     const currentIds = new Set(items.map((item) => String(item.id)))
@@ -118,6 +178,9 @@ export async function runSync(options = {}) {
       if (Date.now() - startedAt > maxMs) break
       if (currentIds.has(String(existing[i].id))) continue
       const entry = existing[i]
+      const postedAt = asTimestamp(entry.timestamp)
+      const isFresh = postedAt > 0 && Date.now() - postedAt < FRESH_MS
+      if (isFresh && !force) continue
       try {
         await deleteCarouselBlobs(entry)
       } catch {
@@ -131,16 +194,27 @@ export async function runSync(options = {}) {
       await writeIndex(existing)
       await addDeletedMediaIds([entry.id])
     }
-    existingIds = new Set(existing.map((c) => c.id))
   }
+  existingIds = new Set(existing.map((c) => c.id))
 
   const added = []
+  const refused = []
   const failed = []
 
   for (const item of items) {
-    if (existingIds.has(item.id)) continue
-    // A tombstoned post stays deleted even if it is still live on Instagram.
-    if (tombstoned.has(String(item.id))) continue
+    const itemId = String(item.id)
+    const record = tombstoned.get(itemId)
+    if (record) {
+      // A tombstone is a real deletion only if it was recorded after the post
+      // was published. A record older than the post came from a faulty media
+      // listing, so the post is imported and the contradiction is reported.
+      const recordedAt = Number(record.at) || 0
+      const postedAt = asTimestamp(item.timestamp)
+      if (!recordedAt || !postedAt || postedAt <= recordedAt) continue
+      refused.push(itemId)
+    }
+    const current = existing.find((entry) => String(entry.id) === itemId)
+    if (current && mediaEntryIsComplete(current)) continue
     // Time budget is only checked between items: an ingest already in flight
     // either finishes (and is checkpointed) or the function is killed by
     // Netlify — either way, previously ingested posts are already saved.
@@ -149,24 +223,52 @@ export async function runSync(options = {}) {
     }
     try {
       const carousel = await ingestMedia(item, token, account)
+      if (current) {
+        // Re-ingest: replace the incomplete entry in place.
+        existing = existing.filter((entry) => String(entry.id) !== itemId)
+      } else {
+        added.push(itemId)
+      }
       existing.push(carousel)
-      existingIds.add(item.id)
-      added.push(item.id)
+      existingIds.add(itemId)
       // Checkpoint after every post: a timeout mid-backfill keeps everything
       // ingested so far, and the next run picks up where this one stopped.
       existing = sortNewestFirst(existing)
       await writeIndex(existing)
     } catch (error) {
-      failed.push({ id: item.id, error: String((error && error.message) || error) })
+      failed.push({ id: itemId, type: item.media_type, error: String((error && error.message) || error) })
     }
   }
 
-  return { ok: true, status: 200, body: { synced: added.length, total: existing.length, added, pruned, failed } }
+  // Instagram's media list is the only source we have. When the account holds
+  // more media than the list exposes (for example a hand-made reel the API
+  // does not return), say so instead of pretending everything was imported.
+  const mediaCount = await fetchAccountMediaCount(userId, token)
+  const missingFromList = mediaCount !== null && listIsComplete && mediaCount > allItems.length ? mediaCount - allItems.length : 0
+
+  return {
+    ok: true,
+    status: 200,
+    body: {
+      synced: added.length,
+      total: existing.length,
+      added,
+      pruned,
+      failed,
+      // Posts a tombstone is hiding although they are not provably deleted.
+      refused_tombstones: [...new Set([...refused, ...staleTombstones])],
+      media_scanned: allItems.length,
+      instagram_media_count: mediaCount,
+      missing_from_instagram_list: missingFromList,
+      ...(missingFromList ? { warning: 'Instagram lists fewer media than the account reports; some posts (often hand-made reels) are not exposed by the API.' } : {}),
+      ...(failed.some((f) => /access token/i.test(f.error)) ? { hint: tokenProblem({ error: { code: 190 } }) } : {}),
+    },
+  }
 }
 
 // Newest first. Entries without a usable timestamp sink to the end so they
 // never hide fresh posts.
-function sortNewestFirst(carousels) {
+export function sortNewestFirst(carousels) {
   return carousels
     .map((c) => ({ c, t: c.timestamp ? Date.parse(c.timestamp) : -1 }))
     .sort((a, b) => b.t - a.t)
@@ -175,8 +277,14 @@ function sortNewestFirst(carousels) {
 
 async function ingestMedia(item, token, account) {
   const details = await fetchIgMedia(item.id, token)
+  if (!details || details.error) throw new Error(`Instagram details unavailable for ${item.id}: ${JSON.stringify(details?.error || details)}`)
+  // Some media objects come back without a permalink/timestamp even though the
+  // list had them; fall back to the list item so the entry stays complete.
+  details.timestamp ||= item.timestamp
+  details.permalink ||= item.permalink || ''
+  details.media_type ||= item.media_type || 'IMAGE'
   const { topics, tags } = topicsFromCaption(details.caption || '')
-  const media = details.media_type === 'CAROUSEL_ALBUM' && Array.isArray(details.children) ? details.children : [{ media_type: details.media_type, media_url: details.media_url }]
+  const media = details.media_type === 'CAROUSEL_ALBUM' && Array.isArray(details.children) && details.children.length ? details.children : [{ media_type: details.media_type, media_url: details.media_url, thumbnail_url: details.thumbnail_url }]
 
   // Download slides in parallel: a carousel album can hold 10 images and
   // serial downloads are what blows past Netlify's function time limits.
@@ -185,7 +293,12 @@ async function ingestMedia(item, token, account) {
       const slideIndex = index + 1
       const contentType = child.media_type === 'VIDEO' ? 'video/mp4' : 'image/jpeg'
       const key = mediaKey(details.id, slideIndex, child.media_type)
-      return ingestFile(child.media_url, key, contentType).then((file) => ({
+      // A hand-made reel has a poster frame (thumbnail_url) but no still image;
+      // downloading the thumbnail gives the website a cover for it.
+      const image = child.media_type !== 'VIDEO' && child.media_type !== 'CAROUSEL_ALBUM'
+      const url = image ? child.media_url : child.thumbnail_url || (child.media_type === 'VIDEO' ? '' : child.media_url)
+      if (!url) return Promise.resolve(null)
+      return ingestFile(url, key, contentType).then((file) => ({
         id: slideIndex === 1 ? 'title_text' : `slide_${slideIndex}`,
         kind: child.media_type === 'VIDEO' ? 'video' : 'image',
         file,
@@ -195,18 +308,26 @@ async function ingestMedia(item, token, account) {
   )
 
   const slides = []
-  for (const result of downloads) {
-    if (result.status === 'fulfilled') slides.push(result.value)
+  const videoSources = []
+  for (const [index, result] of downloads.entries()) {
+    if (result.status !== 'fulfilled' || !result.value) continue
+    slides.push(result.value)
+    const child = media[index]
+    if (child.media_type === 'VIDEO' && child.media_url) {
+      // Instagram hands out per-post video links; they expire, so they are kept
+      // as a fallback the player tries when the copied file is unavailable.
+      videoSources.push({ slide: result.value.id, url: child.media_url })
+    }
     // Rejected children are skipped; slides that did download are kept.
   }
   if (!slides.length) {
-    const reasons = downloads.map((r) => (r.status === 'rejected' ? String(r.reason && r.reason.message || r.reason) : '')).filter(Boolean).join('; ')
-    throw new Error(`No downloadable media for ${details.id}${reasons ? ` (${reasons})` : ''}`)
+    const reasons = media.map((child, index) => (downloads[index].status === 'rejected' ? String(downloads[index].reason && downloads[index].reason.message || downloads[index].reason) : '')).filter(Boolean).join('; ')
+    throw new Error(`No downloadable media for ${details.id} (${details.media_type})${reasons ? `: ${reasons}` : ''}`)
   }
   // A partially downloaded carousel would publish a story with missing frames
   // and no way to notice. Keep the slides that landed, but report the gap in
   // the run result so it is visible instead of silent.
-  const missing = downloads.length - slides.length
+  const missing = media.filter((child) => child.media_url || child.thumbnail_url).length - slides.length
 
   // Title = first line of the caption, as with the existing static carousels.
   const firstLine = String(details.caption || '').split('\n')[0].trim() || `Instagram post · ${details.id}`
@@ -219,6 +340,7 @@ async function ingestMedia(item, token, account) {
   return {
     id: details.id,
     account: String(account),
+    media_type: details.media_type || 'IMAGE',
     directory: `/media/${base}`,
     caption: `/media/${base}/caption.txt`,
     caption_text: captionText,
@@ -228,6 +350,7 @@ async function ingestMedia(item, token, account) {
     permalink: details.permalink || '',
     slides,
     // Non-zero means some frames of this carousel failed to download.
-    ...(missing ? { missing_slides: missing } : {}),
+    ...(missing > 0 ? { missing_slides: missing } : {}),
+    ...(videoSources.length ? { video_sources: videoSources } : {}),
   }
 }

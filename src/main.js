@@ -495,11 +495,18 @@ async function getCaption(carousel) {
   return caption
 }
 
+// Which article ids a card/row opens: the carousel id, plus the published
+// Instagram post id when one is known (posts whose own media id differs from
+// the article id).
+function articleAlias(carousel) {
+  return carousel?.post?.media_id ? String(carousel.post.media_id) : ''
+}
+
 function feedRowHTML(carousel, index) {
   const slides = Array.isArray(carousel.slides) ? carousel.slides : []
   const title = bestTitle(carousel) || articleTitle(carousel)
   const tags = Array.isArray(carousel.tags) ? carousel.tags : []
-  return `<a class="article-row" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-read-time="${safeText(readTime(carousel))}">
+  return `<a class="article-row" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
     <span class="row-index">${String(index + 1).padStart(2, '0')}</span>
     <span class="row-main"><h3>${safeText(title)}</h3>${tags.length ? `<div class="carousel-tags">${tags.map((tag) => `<span class="carousel-tag">${safeText(displayTopic(tag))}</span>`).join('')}</div>` : ''}</span>
     <span class="row-meta">${slides.length} frames · ${readTime(carousel)}</span>
@@ -524,7 +531,7 @@ function feedCardHTML(carousel) {
   if (!topics.length) topics.push(...tags.map((tag) => displayTopic(tag)))
   const chips = topics.length ? `<div class="card-topics">${topics.slice(0, 2).map((topic) => `<span class="cover-topic">${safeText(topic)}</span>`).join('')}</div>` : ''
   const nav = slides.length > 1 ? `<button class="cover-nav left" type="button" aria-label="Previous image">←</button><button class="cover-nav right" type="button" aria-label="Next image">→</button>` : ''
-  return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-read-time="${safeText(readTime(carousel))}">
+  return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
     ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}">${nav}<span class="cover-slide">${articleImage(slides[0] || {})}</span><span class="article-count">${slides.length} frames</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
@@ -581,9 +588,18 @@ function bindFeed(feed) {
     const card = event.target.closest('[data-article-id]')
     if (!card) return
     event.preventDefault()
+    // Open by the id in the URL (article id, or its published Instagram id).
+    const target = decodeURIComponent((card.getAttribute('href') || '').replace(/^#article\//, '')) || card.dataset.articleId
     trackEvent('article_open', { article_id: card.dataset.articleId })
-    location.hash = `article/${card.dataset.articleId}`
+    location.hash = `article/${target}`
   }
+}
+
+// A story can be opened by its article id or by the Instagram media id of the
+// post it was published as — both must find the same carousel.
+function findArticle(id) {
+  const key = String(id)
+  return (window.__echoshiftersCarousels || []).find((item) => String(item.id) === key) || (window.__echoshiftersCarousels || []).find((item) => String(item.post?.media_id || '') === key)
 }
 
 function renderTopicPage(rawSlug) {
@@ -918,7 +934,7 @@ function bindStorySwipe(el, onSwipe) {
 
 async function openArticle(id) {
   if (!hasAccount()) return renderLockedPage('That story')
-  const carousel = window.__echoshiftersCarousels?.find((item) => item.id === id)
+  const carousel = findArticle(id)
   if (!carousel) return
   const slides = (carousel.slides || []).filter((slide) => slide?.file)
   if (!slides.length) return

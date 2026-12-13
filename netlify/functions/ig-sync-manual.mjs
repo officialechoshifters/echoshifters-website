@@ -3,7 +3,7 @@
 //
 //   curl -X POST "https://<your-site>.netlify.app/.netlify/functions/ig-sync-manual?token=<IG_SYNC_TOKEN>"
 
-import { env, getIgToken, readIndex, writeIndex, deleteCarouselBlobs, addDeletedMediaIds, readDeletedMediaIds, store } from './_shared/ig-utils.mjs'
+import { env, getIgToken, readIndex, writeIndex, deleteCarouselBlobs, addDeletedMediaIds, readDeletedMediaIds, writeDeletedMediaIds, store } from './_shared/ig-utils.mjs'
 import { runSync } from './_shared/ig-sync-core.mjs'
 
 export default async (req) => {
@@ -24,15 +24,18 @@ export default async (req) => {
     const out = { userId, tokenConfigured: Boolean(token) }
     const q = (path) => fetch(`https://graph.instagram.com/${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`).then((r) => r.json())
     try {
-      out.me = await q('me?fields=id,username')
-      const media = await q(`${userId}/media?fields=id,timestamp&limit=5`)
+      out.me = await q('me?fields=id,username,media_count')
+      // user_id is the professional account id the sync queries; the bare id
+      // is the app-scoped id. They are usually equal but not guaranteed.
+      out.accountQuery = await q('me?fields=user_id')
+      const media = await q(`${userId}/media?fields=id,timestamp,media_type&limit=5`)
       out.media = media.error ? media.error : { count: media.data?.length, newest: media.data?.[0] }
       const checkIds = (url.searchParams.get('ids') || '').split(',').map((s) => s.trim()).filter(Boolean)
       if (checkIds.length) {
         out.ids = []
         for (const id of checkIds) {
-          const r = await q(`${id}?fields=id,timestamp`)
-          out.ids.push({ id, status: r.error ? r.error.message : 'ok', timestamp: r.timestamp })
+          const r = await q(`${id}?fields=id,timestamp,media_type`)
+          out.ids.push({ id, status: r.error ? r.error.message : 'ok', timestamp: r.timestamp, media_type: r.media_type })
         }
       }
     } catch (error) {
@@ -82,8 +85,63 @@ export default async (req) => {
       } else keep.push(entry)
     }
     if (removed.length) await writeIndex(keep)
-    await addDeletedMediaIds(pruneIds)
+    await addDeletedMediaIds(pruneIds, 'removed by operator')
     return new Response(JSON.stringify({ removed_from_index: removed, tombstoned: pruneIds }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })
+  }
+
+  // Admin capability: ?reset=1 wipes the mirror (index + downloaded media) so
+  // the next sync re-imports exactly what is on Instagram right now. Tombstones
+  // for posts that are STILL on Instagram are dropped too — a leftover one
+  // would keep a live post off the site. `ids=<media_id,...>` (or the
+  // IG_REMOVED_MEDIA_IDS environment variable) additionally tombstones those
+  // posts first.
+  if (url.searchParams.get('reset') === '1') {
+    const pruneIds = [...(url.searchParams.get('ids') || '').split(','), ...env('IG_REMOVED_MEDIA_IDS').split(',')]
+      .map((s) => s.trim()).filter(Boolean)
+    if (pruneIds.length) await addDeletedMediaIds(pruneIds, 'article removed')
+
+    // Keep only tombstones that still refer to live Instagram media and were
+    // recorded after that post was published.
+    const tombstones = await readDeletedMediaIds()
+    const kept = []
+    for (const record of tombstones) {
+      if (pruneIds.includes(record.id)) { kept.push(record); continue }
+    }
+    const token = await getIgToken()
+    const userId = env('IG_USER_ID')
+    const fresh = []
+    if (token && userId && kept.length) {
+      const pages = []
+      let after = ''
+      for (;;) {
+        const params = new URLSearchParams({ fields: 'id,timestamp', limit: '50', access_token: token })
+        if (after) params.set('after', after)
+        const page = await fetch(`https://graph.instagram.com/${userId}/media?${params}`).then((r) => r.json()).catch(() => ({}))
+        if (page.error || !Array.isArray(page.data)) break
+        pages.push(...page.data)
+        after = page.paging?.cursors?.after || ''
+        if (!after || page.data.length < 50) break
+      }
+      const live = new Map(pages.map((item) => [String(item.id), Date.parse(item.timestamp) || 0]))
+      for (const record of kept) {
+        const postedAt = live.get(record.id)
+        // Drop tombstones for posts that are gone from Instagram (nothing to
+        // re-import) and tombstones older than the post they claim to delete.
+        if (postedAt === undefined) continue
+        if (record.at && postedAt && postedAt > record.at) continue
+        fresh.push(record)
+      }
+    }
+    await writeDeletedMediaIds(fresh)
+
+    const index = await readIndex()
+    for (const entry of index) {
+      try { await deleteCarouselBlobs(entry) } catch { /* orphan blobs are harmless */ }
+    }
+    await writeIndex([])
+    return new Response(JSON.stringify({ reset: true, removed_entries: index.length, tombstones_kept: fresh.length, tombstones: fresh.map((r) => r.id) }), {
       status: 200, headers: { 'content-type': 'application/json' },
     })
   }
@@ -91,6 +149,6 @@ export default async (req) => {
   // URL-invoked (synchronous) functions are killed after ~10s, so give the
   // manual trigger a tight budget — each call imports a few posts, and the
   // 5-minute schedule finishes the rest. Call it repeatedly to backfill fast.
-  const result = await runSync({ maxMs: 7000 })
+  const result = await runSync({ maxMs: 7000, force: url.searchParams.get('force') === '1' })
   return new Response(JSON.stringify(result.body), { status: result.status, headers: { 'content-type': 'application/json' } })
 }
