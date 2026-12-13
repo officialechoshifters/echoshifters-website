@@ -81,6 +81,7 @@ process.env.IG_ACCESS_TOKEN = 'good'
 
 const { runSync } = await import('./_test-sync-core.mjs')
 const content = (await import('./_test-content.mjs')).default
+const { isVideoMedia: isVideo } = await import('../netlify/functions/_shared/media-rules.mjs')
 const { readIndex, addDeletedMediaIds, writeIndex } = await import('./_test-ig-utils.mjs')
 
 const check = (label, condition, extra = '') => {
@@ -91,9 +92,8 @@ const check = (label, condition, extra = '') => {
 // 1. Fresh empty mirror imports all three post types.
 let result = await runSync({ maxMs: 5000 })
 let index = await readIndex()
-check('imports image + reel + carousel posts', result.body.synced === 3 && index.length === 3, `synced=${result.body.synced} total=${index.length}`)
-const reel = index.find((e) => e.id === 'new-reel')
-check('hand-made reel imported with poster + video fallback', reel?.slides?.length === 1 && reel.video_sources?.length === 1, JSON.stringify(reel?.slides))
+check('imports image + carousel posts', result.body.synced === 2 && index.length === 2, `synced=${result.body.synced} total=${index.length}`)
+check('hand-made reel is skipped (not an article)', result.body.skipped_videos === 1 && index.every((e) => !isVideo(e)), JSON.stringify(result.body.video_ids))
 check('no import failures', result.body.failed.length === 0, JSON.stringify(result.body.failed))
 
 // 2. A post that vanished from the listing while fresh is kept (delivery lag).

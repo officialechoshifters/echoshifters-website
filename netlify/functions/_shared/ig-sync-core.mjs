@@ -14,12 +14,13 @@
 // is dropped, and an entry whose slides are missing is downloaded again. That
 // makes the mirror self-healing instead of a one-way append.
 //
-// Posts are imported from all media types: image posts, carousel albums, and
-// reels/videos (including hand-made ones, which get their poster frame when the
-// video itself cannot be copied). A missing post is reported in the run result
-// (`failed`, `missing_from_instagram_list`) instead of disappearing quietly.
+// Posts are imported from image and carousel-album media. Reels and videos
+// (the hand-made ones) are not articles: they are skipped and reported in the
+// run result (`skipped_videos`) instead of being imported or failing silently.
+// Media the media list does not expose at all is reported via `media_count`.
 
 import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount } from './ig-utils.mjs'
+import { isVideoMedia } from './media-rules.mjs'
 
 // A token rejected by Instagram (expired, invalidated, revoked) is the single
 // most common reason posts stop arriving. Every run reports it explicitly so
@@ -196,14 +197,32 @@ export async function runSync(options = {}) {
       await addDeletedMediaIds([entry.id])
     }
   }
+
+  // A video/reel that an earlier run imported (before the posts-only rule) is
+  // removed from the mirror. It is not tombstoned: it is still live on
+  // Instagram, it just does not belong on the journal.
+  const strayVideos = existing.filter((entry) => isVideoMedia(entry.media_type))
+  if (strayVideos.length) {
+    for (const entry of strayVideos) {
+      try { await deleteCarouselBlobs(entry) } catch { /* orphan blobs are harmless */ }
+    }
+    existing = existing.filter((entry) => !isVideoMedia(entry.media_type))
+    await writeIndex(existing)
+  }
   existingIds = new Set(existing.map((c) => c.id))
 
   const added = []
   const refused = []
   const failed = []
+  const skippedVideos = []
 
   for (const item of items) {
     const itemId = String(item.id)
+    // Reels and videos are not articles: report them, never import them.
+    if (isVideoMedia(item.media_type)) {
+      skippedVideos.push(itemId)
+      continue
+    }
     const record = tombstoned.get(itemId)
     if (record) {
       // A tombstone is a real deletion only if it was recorded after the post
@@ -258,6 +277,9 @@ export async function runSync(options = {}) {
       failed,
       // Posts a tombstone is hiding although they are not provably deleted.
       refused_tombstones: [...new Set([...refused, ...staleTombstones])],
+      // Reels/videos deliberately left off the journal.
+      skipped_videos: skippedVideos.length,
+      video_ids: skippedVideos.slice(0, 50),
       media_scanned: allItems.length,
       instagram_media_count: mediaCount,
       missing_from_instagram_list: missingFromList,
