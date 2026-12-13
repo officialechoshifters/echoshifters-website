@@ -15,11 +15,13 @@ const utilsSrc = readFileSync(join(process.cwd(), 'netlify', 'functions', '_shar
 writeFileSync(join(shared, '_test-ig-utils.mjs'), `${utilsSrc}\nexport const getStore = (name) => globalThis.__mockStore(name)\n`)
 const coreSrc = readFileSync(join(process.cwd(), 'netlify', 'functions', '_shared', 'ig-sync-core.mjs'), 'utf8')
   .replace("from './ig-utils.mjs'", "from './_test-ig-utils.mjs'")
+  .replace("from './media-rules.mjs'", "from '../netlify/functions/_shared/media-rules.mjs'")
 writeFileSync(join(shared, '_test-sync-core.mjs'), coreSrc)
 const contentSrc = readFileSync(join(process.cwd(), 'netlify', 'functions', 'content.mjs'), 'utf8')
   .replace(/import \{[^}]*\} from '\.\/_shared\/ig-utils\.mjs'/, "import * as igUtils from './_test-ig-utils.mjs'")
   .replace(/^import \{[^}]*\} from '\.\/_shared\/clerk-verify\.mjs'$/m, 'const requireSession = (handler) => handler')
   .replace(/^import \{[^}]*\} from '\.\/_shared\/static-content\.mjs'$/m, 'const CAROUSELS_INDEX = { carousels: [] }; const ARTICLES = {}')
+  .replace(/^import \{[^}]*\} from '\.\/_shared\/media-rules\.mjs'$/m, "import { isVideoMedia } from '../netlify/functions/_shared/media-rules.mjs'")
   .replaceAll('readDeletedMediaIds', 'igUtils.readDeletedMediaIds')
   .replaceAll('store()', 'igUtils.store()')
 writeFileSync(join(shared, '_test-content.mjs'), contentSrc)
@@ -89,9 +91,9 @@ const check = (label, condition, extra = '') => {
 // 1. Fresh empty mirror imports all three post types.
 let result = await runSync({ maxMs: 5000 })
 let index = await readIndex()
-check('imports new image + reel + carousel', result.body.synced === 3 && index.length === 3, `synced=${result.body.synced} total=${index.length}`)
+check('imports image + reel + carousel posts', result.body.synced === 3 && index.length === 3, `synced=${result.body.synced} total=${index.length}`)
 const reel = index.find((e) => e.id === 'new-reel')
-check('hand-made reel gets poster + video fallback', reel?.slides?.length === 1 && reel.video_sources?.length === 1, JSON.stringify(reel?.slides))
+check('hand-made reel imported with poster + video fallback', reel?.slides?.length === 1 && reel.video_sources?.length === 1, JSON.stringify(reel?.slides))
 check('no import failures', result.body.failed.length === 0, JSON.stringify(result.body.failed))
 
 // 2. A post that vanished from the listing while fresh is kept (delivery lag).

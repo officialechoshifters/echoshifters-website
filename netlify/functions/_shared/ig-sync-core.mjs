@@ -14,9 +14,10 @@
 // is dropped, and an entry whose slides are missing is downloaded again. That
 // makes the mirror self-healing instead of a one-way append.
 //
-// Posts are imported from ALL media types (images, carousels, and reels/videos
-// posted by hand). Only a full reels tab that Instagram does not expose as
-// media can be missed; the sync reports those gaps via `media_count`.
+// Posts are imported from all media types: image posts, carousel albums, and
+// reels/videos (including hand-made ones, which get their poster frame when the
+// video itself cannot be copied). A missing post is reported in the run result
+// (`failed`, `missing_from_instagram_list`) instead of disappearing quietly.
 
 import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount } from './ig-utils.mjs'
 
