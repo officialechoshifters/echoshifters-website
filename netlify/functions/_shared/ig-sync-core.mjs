@@ -14,13 +14,14 @@
 // is dropped, and an entry whose slides are missing is downloaded again. That
 // makes the mirror self-healing instead of a one-way append.
 //
-// Posts are imported from image and carousel-album media. Reels and videos
-// (the hand-made ones) are not articles: they are skipped and reported in the
-// run result (`skipped_videos`) instead of being imported or failing silently.
-// Media the media list does not expose at all is reported via `media_count`.
+// Posts are imported from every media type: image posts, carousel albums, and
+// reels/videos (a reel becomes a one-slide story with an inline player). When a
+// reel's video is too large to copy, its poster frame is stored and the entry
+// keeps Instagram's own video link so the article still opens.
+// A missing post is reported in the run result (`failed`,
+// `missing_from_instagram_list`) instead of disappearing quietly.
 
-import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount } from './ig-utils.mjs'
-import { isVideoMedia } from './media-rules.mjs'
+import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount, MAX_MEDIA_BYTES } from './ig-utils.mjs'
 
 // A token rejected by Instagram (expired, invalidated, revoked) is the single
 // most common reason posts stop arriving. Every run reports it explicitly so
@@ -198,31 +199,16 @@ export async function runSync(options = {}) {
     }
   }
 
-  // A video/reel that an earlier run imported (before the posts-only rule) is
-  // removed from the mirror. It is not tombstoned: it is still live on
-  // Instagram, it just does not belong on the journal.
-  const strayVideos = existing.filter((entry) => isVideoMedia(entry.media_type))
-  if (strayVideos.length) {
-    for (const entry of strayVideos) {
-      try { await deleteCarouselBlobs(entry) } catch { /* orphan blobs are harmless */ }
-    }
-    existing = existing.filter((entry) => !isVideoMedia(entry.media_type))
-    await writeIndex(existing)
-  }
+  // A video/reel that an earlier run imported as a broken, slide-less entry is
+  // re-ingested below like any other incomplete post; nothing is purged here.
   existingIds = new Set(existing.map((c) => c.id))
 
   const added = []
   const refused = []
   const failed = []
-  const skippedVideos = []
 
   for (const item of items) {
     const itemId = String(item.id)
-    // Reels and videos are not articles: report them, never import them.
-    if (isVideoMedia(item.media_type)) {
-      skippedVideos.push(itemId)
-      continue
-    }
     const record = tombstoned.get(itemId)
     if (record) {
       // A tombstone is a real deletion only if it was recorded after the post
@@ -277,9 +263,6 @@ export async function runSync(options = {}) {
       failed,
       // Posts a tombstone is hiding although they are not provably deleted.
       refused_tombstones: [...new Set([...refused, ...staleTombstones])],
-      // Reels/videos deliberately left off the journal.
-      skipped_videos: skippedVideos.length,
-      video_ids: skippedVideos.slice(0, 50),
       media_scanned: allItems.length,
       instagram_media_count: mediaCount,
       missing_from_instagram_list: missingFromList,
@@ -314,19 +297,35 @@ async function ingestMedia(item, token, account) {
   const downloads = await Promise.allSettled(
     media.map((child, index) => {
       const slideIndex = index + 1
-      const contentType = child.media_type === 'VIDEO' ? 'video/mp4' : 'image/jpeg'
+      const isVideo = child.media_type === 'VIDEO'
+      const contentType = isVideo ? 'video/mp4' : 'image/jpeg'
       const key = mediaKey(details.id, slideIndex, child.media_type)
-      // A hand-made reel has a poster frame (thumbnail_url) but no still image;
-      // downloading the thumbnail gives the website a cover for it.
-      const image = child.media_type !== 'VIDEO' && child.media_type !== 'CAROUSEL_ALBUM'
-      const url = image ? child.media_url : child.thumbnail_url || (child.media_type === 'VIDEO' ? '' : child.media_url)
+      // A reel has a poster frame (thumbnail_url) next to its video; it is the
+      // still cover and also the fallback when the video cannot be copied.
+      const posterUrl = child.thumbnail_url || ''
+      const url = child.media_url || posterUrl
       if (!url) return Promise.resolve(null)
-      return ingestFile(url, key, contentType).then((file) => ({
-        id: slideIndex === 1 ? 'title_text' : `slide_${slideIndex}`,
-        kind: child.media_type === 'VIDEO' ? 'video' : 'image',
-        file,
-        text: '',
-      }))
+      const id = slideIndex === 1 ? 'title_text' : `slide_${slideIndex}`
+      const text = ''
+      if (!isVideo) return ingestFile(url, key, contentType).then((file) => ({ id, kind: 'image', file, text }))
+
+      // Video: copy it only if it can be served back through /media/ (a Netlify
+      // function response is capped at ~6 MB). A larger reel keeps Instagram's
+      // own video URL and uses the copied poster as its cover.
+      return ingestFile(child.media_url, key, contentType, { maxBytes: MAX_MEDIA_BYTES })
+        .then((file) => ({ id, kind: 'video', file, text, source: 'copy' }))
+        .catch((error) => {
+          if (!posterUrl) throw error
+          const posterKey = mediaKey(details.id, slideIndex, 'IMAGE', 'IMAGE')
+          return ingestFile(posterUrl, posterKey, 'image/jpeg').then((file) => ({
+            id,
+            kind: 'video',
+            file,
+            text,
+            source: 'instagram',
+            ...(error.code === 'TOO_LARGE' ? { too_large: true } : {}),
+          }))
+        })
     })
   )
 
@@ -334,12 +333,14 @@ async function ingestMedia(item, token, account) {
   const videoSources = []
   for (const [index, result] of downloads.entries()) {
     if (result.status !== 'fulfilled' || !result.value) continue
-    slides.push(result.value)
+    const slide = result.value
+    slides.push(slide)
     const child = media[index]
     if (child.media_type === 'VIDEO' && child.media_url) {
-      // Instagram hands out per-post video links; they expire, so they are kept
-      // as a fallback the player tries when the copied file is unavailable.
-      videoSources.push({ slide: result.value.id, url: child.media_url })
+      // Instagram hands out per-post video links. They are kept for every reel:
+      // the player uses them when the copied file is a poster (too large) and
+      // tries them if a copied video fails to play.
+      videoSources.push({ slide: slide.id, url: child.media_url })
     }
     // Rejected children are skipped; slides that did download are kept.
   }

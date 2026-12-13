@@ -31,7 +31,41 @@ async function serve(req, key) {
   const ext = key.slice(key.lastIndexOf('.')).toLowerCase()
   const contentType = CONTENT_TYPES[ext] || 'application/octet-stream'
   const cacheControl = key.endsWith('index.json') ? 'no-store' : 'public, max-age=31536000, immutable'
-  return new Response(buffer, { headers: { 'content-type': contentType, 'cache-control': cacheControl } })
+  const headers = { 'content-type': contentType, 'cache-control': cacheControl, 'accept-ranges': 'bytes' }
+
+  // Video elements (Safari and iOS in particular) only play a source that
+  // honours Range requests: they ask for the first bytes, then seek. Without
+  // 206 responses the player shows a broken video even when the file is fine.
+  const range = req.headers.get('range')
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim())
+    const total = buffer.byteLength
+    if (match) {
+      const startText = match[1]
+      const endText = match[2]
+      let start = startText ? Number(startText) : NaN
+      let end = endText ? Number(endText) : NaN
+      if (Number.isNaN(start)) {
+        // Suffix range: "bytes=-500" means the last 500 bytes.
+        start = Math.max(0, total - (Number.isNaN(end) ? 0 : end))
+        end = total - 1
+      } else if (Number.isNaN(end)) {
+        end = total - 1
+      }
+      end = Math.min(end, total - 1)
+      if (start > end || start >= total) {
+        return new Response(null, { status: 416, headers: { ...headers, 'content-range': `bytes */${total}` } })
+      }
+      return new Response(buffer.slice(start, end + 1), {
+        status: 206,
+        headers: { ...headers, 'content-range': `bytes ${start}-${end}/${total}`, 'content-length': String(end - start + 1) },
+      })
+    }
+    // An unparseable or multi-range request is answered with the whole file
+    // (200) — a valid response that every player accepts.
+  }
+
+  return new Response(buffer, { headers: { ...headers, 'content-length': String(buffer.byteLength) } })
 }
 
 // Text content is members-only; binary media stays public.

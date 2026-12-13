@@ -472,9 +472,33 @@ function bestTitle(carousel) {
 function articleImage(slide) {
   const file = mediaUrl(slide?.file)
   if (!file) return ''
-  return file.toLowerCase().endsWith('.mp4')
-    ? `<video src="${safeText(file)}" muted autoplay loop playsinline></video>`
-    : `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
+  if (isVideoSlide(slide)) {
+    // The stored file is the poster when the reel's video was too large to copy;
+    // `fallback` is then Instagram's own link, which the video element uses.
+    const fallback = mediaUrl(slide?.fallback || '')
+    const poster = /\/media\/.+\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
+    if (fallback && fallback !== file) {
+      return `<video src="${safeText(fallback)}"${poster} muted autoplay loop playsinline preload="metadata" data-insta="${safeText(fallback)}" data-local="${safeText(file)}"></video>`
+    }
+    // No Instagram link: play the copied file. If it cannot be decoded the
+    // video element shows its first frame (or stays blank) — never a broken icon.
+    return `<video src="${safeText(file)}"${poster} muted autoplay loop playsinline preload="metadata"></video>`
+  }
+  return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
+}
+
+// A slide is a video when it says so or when its file is an mp4 (reels are
+// published as one-slide stories).
+function isVideoSlide(slide) {
+  return slide?.kind === 'video' || /\.mp4$/i.test(String(slide?.file || ''))
+}
+
+// Cards say "1 reel" for a reel and "n frames" for a carousel — a one-slide
+// reel is not five frames of reading material.
+function mediaCountLabel(carousel) {
+  const slides = Array.isArray(carousel?.slides) ? carousel.slides : []
+  if (slides.length === 1 && isVideoSlide(slides[0])) return '1 reel'
+  return `${slides.length} ${slides.length === 1 ? 'frame' : 'frames'}`
 }
 
 const captionCache = new Map()
@@ -517,7 +541,7 @@ function feedRowHTML(carousel, index) {
   return `<a class="article-row" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
     <span class="row-index">${String(index + 1).padStart(2, '0')}</span>
     <span class="row-main"><h3>${safeText(title)}</h3>${tags.length ? `<div class="carousel-tags">${tags.map((tag) => `<span class="carousel-tag">${safeText(displayTopic(tag))}</span>`).join('')}</div>` : ''}</span>
-    <span class="row-meta">${slides.length} frames · ${readTime(carousel)}</span>
+    <span class="row-meta">${mediaCountLabel(carousel)} · ${readTime(carousel)}</span>
     <span class="row-arrow">↗</span>
   </a>`
 }
@@ -539,8 +563,10 @@ function feedCardHTML(carousel) {
   if (!topics.length) topics.push(...tags.map((tag) => displayTopic(tag)))
   const chips = topics.length ? `<div class="card-topics">${topics.slice(0, 2).map((topic) => `<span class="cover-topic">${safeText(topic)}</span>`).join('')}</div>` : ''
   const nav = slides.length > 1 ? `<button class="cover-nav left" type="button" aria-label="Previous image">←</button><button class="cover-nav right" type="button" aria-label="Next image">→</button>` : ''
+  const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
+  const firstSlide = source?.url ? { ...(slides[0] || {}), fallback: source.url } : (slides[0] || {})
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}">${nav}<span class="cover-slide">${articleImage(slides[0] || {})}</span><span class="article-count">${slides.length} frames</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span><span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
 
@@ -548,9 +574,11 @@ function flipCover(cover, dir) {
   if (!cover) return false
   const files = JSON.parse(decodeURIComponent(cover.dataset.slides || '[]'))
   if (!files.length) return false
+  const kinds = JSON.parse(decodeURIComponent(cover.dataset.kinds || '[]'))
+  const sources = JSON.parse(decodeURIComponent(cover.dataset.sources || '[]'))
   const index = (Number(cover.dataset.index || 0) + dir + files.length) % files.length
   cover.dataset.index = index
-  cover.querySelector('.cover-slide').innerHTML = articleImage({ file: files[index], text: '' })
+  cover.querySelector('.cover-slide').innerHTML = articleImage({ file: files[index], kind: kinds[index], fallback: sources[index], text: '' })
   return true
 }
 
@@ -946,6 +974,12 @@ async function openArticle(id) {
   if (!carousel) return
   const slides = (carousel.slides || []).filter((slide) => slide?.file)
   if (!slides.length) return
+  // Attach Instagram's video link (if any) to the slide it belongs to, so the
+  // player can fall back to it when the copied file will not play.
+  for (const source of carousel.video_sources || []) {
+    const slide = slides.find((s) => s.id === source.slide)
+    if (slide && source.url) slide.fallback = source.url
+  }
   const title = bestTitle(carousel) || articleTitle(carousel)
   const caption = displayText(await getCaption(carousel))
   document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal · ${safeText(carousel.id)}</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div><span class="detail-index">01 / ${String(slides.length).padStart(2, '0')}</span></div><div class="story-layout"><aside class="caption-panel"><div><div class="eyebrow">Instagram caption</div><h2>The story in full.</h2></div><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><button class="carousel-control prev" aria-label="Previous slide">←</button><div class="story-stage"></div><button class="carousel-control next" aria-label="Next slide">→</button></div><div class="story-meta"><span id="story-progress">01 / ${String(slides.length).padStart(2, '0')}</span><span>Swipe or use the arrows to explore</span></div></div></div></section>`

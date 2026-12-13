@@ -6,6 +6,9 @@ import { getStore } from '@netlify/blobs'
 export const CAROUSEL_STORE = 'echoshifters-carousels'
 export const BLOB_PREFIX = '/media/'
 
+// Largest file /media/ can reliably return through a Netlify Function.
+export const MAX_MEDIA_BYTES = 4_500_000
+
 export function store() {
   return getStore(CAROUSEL_STORE)
 }
@@ -134,8 +137,11 @@ export function topicsFromCaption(caption) {
 
 const EXT_BY_MEDIA_TYPE = { IMAGE: 'jpg', VIDEO: 'mp4' }
 
-export function mediaKey(mediaId, slideIndex, mediaType) {
-  return `carousels/article_IG_${mediaId}/slide_${slideIndex}.${EXT_BY_MEDIA_TYPE[mediaType] || 'bin'}`
+// `kind` overrides the media type so a reel's poster (an image) never lands on
+// the same key as the video it represents.
+export function mediaKey(mediaId, slideIndex, mediaType, kind) {
+  const type = kind || mediaType
+  return `carousels/article_IG_${mediaId}/slide_${slideIndex}.${EXT_BY_MEDIA_TYPE[type] || 'bin'}`
 }
 
 export function mediaUrlFor(key) {
@@ -143,9 +149,13 @@ export function mediaUrlFor(key) {
 }
 
 // An index entry is only usable when every slide of the post was copied and
-// has a file. Entries that failed halfway (a video with no poster, a carousel
+// has a file. Entries that failed halfway (a video with no cover, a carousel
 // missing frames) are re-ingested by the next sync instead of sitting broken
 // on the site forever.
+//
+// Video slides are the exception: when the file is the Instagram poster rather
+// than a copied video (`source: 'instagram'`), the entry is complete as long as
+// the poster landed — re-downloading the video on every run would never succeed.
 export function mediaEntryIsComplete(entry) {
   const slides = Array.isArray(entry?.slides) ? entry.slides : []
   if (!slides.length) return false
@@ -200,7 +210,7 @@ async function downloadOnce(url, timeoutMs) {
   }
 }
 
-export async function ingestFile(url, key, contentType) {
+export async function ingestFile(url, key, contentType, options = {}) {
   let buffer
   try {
     buffer = await downloadOnce(url, 8000)
@@ -210,6 +220,16 @@ export async function ingestFile(url, key, contentType) {
     } catch (secondError) {
       throw new Error(`Download failed for ${url}: ${(secondError && secondError.message) || secondError}`)
     }
+  }
+  // Netlify Functions cap a response at ~6 MB, and /media/ streams blobs
+  // through a function, so a file larger than this could never be served
+  // reliably. Refusing it here lets the caller fall back to Instagram's own URL
+  // instead of publishing an unplayable video.
+  if (options.maxBytes && buffer.byteLength > options.maxBytes) {
+    const error = new Error(`File too large (${buffer.byteLength} bytes > ${options.maxBytes}) for ${url}`)
+    error.code = 'TOO_LARGE'
+    error.size = buffer.byteLength
+    throw error
   }
   await store().set(key, buffer, { contentType })
   return mediaUrlFor(key)

@@ -1,7 +1,7 @@
 // Local harness: runs the Instagram sync core against a mock Graph API and a
 // mock blob store. Verifies the behaviours that keep posts from being dropped:
-//   - a new post (image, reel, carousel) is imported;
-//   - a reel without media_url gets its poster frame;
+//   - a new post (image, reel, carousel) is imported, in the same format;
+//   - a reel whose video is too large keeps its poster + Instagram's URL;
 //   - a post missing from a listing is not pruned while it is fresh;
 //   - a broken entry is re-ingested;
 //   - a tombstone newer than the post is refused; an older one is honoured.
@@ -22,6 +22,7 @@ const contentSrc = readFileSync(join(process.cwd(), 'netlify', 'functions', 'con
   .replace(/^import \{[^}]*\} from '\.\/_shared\/clerk-verify\.mjs'$/m, 'const requireSession = (handler) => handler')
   .replace(/^import \{[^}]*\} from '\.\/_shared\/static-content\.mjs'$/m, 'const CAROUSELS_INDEX = { carousels: [] }; const ARTICLES = {}')
   .replace(/^import \{[^}]*\} from '\.\/_shared\/media-rules\.mjs'$/m, "import { isVideoMedia } from '../netlify/functions/_shared/media-rules.mjs'")
+  .replaceAll(' na,', ' na,')
   .replaceAll('readDeletedMediaIds', 'igUtils.readDeletedMediaIds')
   .replaceAll('store()', 'igUtils.store()')
 writeFileSync(join(shared, '_test-content.mjs'), contentSrc)
@@ -48,11 +49,13 @@ const base = Date.now() - 60 * 60 * 1000
 const posts = [
   { id: 'new-image', media_type: 'IMAGE', timestamp: new Date(base).toISOString() },
   { id: 'new-reel', media_type: 'VIDEO', timestamp: new Date(base - 1000).toISOString() },
+  { id: 'new-big-reel', media_type: 'VIDEO', timestamp: new Date(base - 1500).toISOString() },
   { id: 'new-carousel', media_type: 'CAROUSEL_ALBUM', timestamp: new Date(base - 2000).toISOString() },
 ]
 const details = {
   'new-image': { media_type: 'IMAGE', media_url: 'https://cdn/img.jpg' },
   'new-reel': { media_type: 'VIDEO', media_url: 'https://cdn/not-downloadable.mp4', thumbnail_url: 'https://cdn/poster.jpg' },
+  'new-big-reel': { media_type: 'VIDEO', media_url: 'https://cdn/huge.mp4', thumbnail_url: 'https://cdn/big-poster.jpg' },
   'new-carousel': {
     media_type: 'CAROUSEL_ALBUM', children: [
       { id: 'c1', media_type: 'IMAGE', media_url: 'https://cdn/c1.jpg' },
@@ -62,10 +65,16 @@ const details = {
 }
 let listing = posts
 let tokenValid = true
+const BINARY = new Uint8Array(1024)
 globalThis.fetch = async (url) => {
   const u = new URL(String(url))
   const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } })
-  if (u.host === 'cdn') return new Response('binary', { status: tokenValid ? 200 : 401 })
+  if (u.host === 'cdn') {
+    if (!tokenValid) return new Response('binary', { status: 401 })
+    // A reel bigger than the per-file cap: it must not be copied, only used as
+    // a player source.
+    return new Response(u.pathname === '/huge.mp4' ? new Uint8Array(5_000_000) : BINARY, { status: 200 })
+  }
   const token = u.searchParams.get('access_token')
   if (token !== 'good') return json({ error: { code: 190, message: 'token invalid' } }, 400)
   if (u.pathname === '/acct') return json({ id: 'acct', media_count: posts.length })
@@ -81,19 +90,22 @@ process.env.IG_ACCESS_TOKEN = 'good'
 
 const { runSync } = await import('./_test-sync-core.mjs')
 const content = (await import('./_test-content.mjs')).default
-const { isVideoMedia: isVideo } = await import('../netlify/functions/_shared/media-rules.mjs')
-const { readIndex, addDeletedMediaIds, writeIndex } = await import('./_test-ig-utils.mjs')
+const { readIndex, writeIndex } = await import('./_test-ig-utils.mjs')
 
 const check = (label, condition, extra = '') => {
   console.log(`${condition ? 'PASS' : 'FAIL'}  ${label}${extra ? ` — ${extra}` : ''}`)
   if (!condition) process.exitCode = 1
 }
 
-// 1. Fresh empty mirror imports all three post types.
+// 1. Fresh empty mirror imports every post type, reels included.
 let result = await runSync({ maxMs: 5000 })
 let index = await readIndex()
-check('imports image + carousel posts', result.body.synced === 2 && index.length === 2, `synced=${result.body.synced} total=${index.length}`)
-check('hand-made reel is skipped (not an article)', result.body.skipped_videos === 1 && index.every((e) => !isVideo(e)), JSON.stringify(result.body.video_ids))
+check('imports image + reel + carousel posts', result.body.synced === 4 && index.length === 4, `synced=${result.body.synced} total=${index.length}`)
+const reel = index.find((e) => e.id === 'new-reel')
+check('reel imported with a playable slide', reel?.slides?.length === 1 && reel.slides[0].kind === 'video')
+check('reel video link kept when the copy is unplayable', reel?.video_sources?.[0]?.url === 'https://cdn/not-downloadable.mp4', JSON.stringify(reel?.slides))
+const bigReel = index.find((e) => e.id === 'new-big-reel')
+check('video too large is not copied (poster + IG link instead)', bigReel?.slides?.[0]?.too_large === true && /\.jpe?g$/.test(bigReel?.slides?.[0]?.file || '') && bigReel?.video_sources?.length === 1, JSON.stringify(bigReel?.slides))
 check('no import failures', result.body.failed.length === 0, JSON.stringify(result.body.failed))
 
 // 2. A post that vanished from the listing while fresh is kept (delivery lag).
@@ -114,6 +126,9 @@ await writeIndex([...index.filter((e) => e.id !== 'new-carousel'), broken])
 result = await runSync({ maxMs: 5000 })
 index = await readIndex()
 check('incomplete entry re-ingested', index.find((e) => e.id === 'new-carousel')?.slides?.length === 2)
+// A poster-only reel is complete: it must not be re-downloaded every run.
+const rerun = await runSync({ maxMs: 5000 })
+check('poster-only reel is not re-ingested', !rerun.body.added.includes('new-big-reel'))
 
 // 4. Tombstones: one recorded before the post must not hide it; one after does.
 blobs.set('echoshifters-carousels/config/deleted-media-ids', Buffer.from(JSON.stringify({
@@ -136,6 +151,7 @@ const [feed, liveIndex] = await Promise.all([
 check('website feed keeps the post hidden by an old tombstone', feed.carousels.some((c) => c.id === 'new-image'))
 check('website feed drops the post behind a valid tombstone', !feed.carousels.some((c) => c.id === 'new-carousel'))
 check('website feed serves the full mirror', feed.carousels.length === liveIndex.length)
+check('website feed includes the reel', feed.carousels.some((c) => c.id === 'new-reel'))
 
 // 5. Expired token is reported with a hint.
 process.env.IG_ACCESS_TOKEN = 'bad'

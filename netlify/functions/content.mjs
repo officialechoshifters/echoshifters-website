@@ -21,12 +21,6 @@
 import { store, readDeletedMediaIds, addDeletedMediaIds } from './_shared/ig-utils.mjs'
 import { requireSession } from './_shared/clerk-verify.mjs'
 import { CAROUSELS_INDEX, ARTICLES } from './_shared/static-content.mjs'
-import { isVideoMedia } from './_shared/media-rules.mjs'
-
-// Reels/videos never belong on the journal, even if an older sync stored one.
-function isArticle(entry) {
-  return !isVideoMedia(entry?.media_type) && !(entry?.slides || []).some((slide) => slide?.kind === 'video')
-}
 
 // A post that left Instagram is only hidden when the deletion was recorded
 // after the post was published. Older records come from a faulty media listing
@@ -56,7 +50,6 @@ function json(body, status = 200) {
 // Entries never posted to Instagram are unaffected.
 function mergedCarousels(igCarousels, deletedMediaIds) {
   const staticCarousels = Array.isArray(CAROUSELS_INDEX.carousels) ? CAROUSELS_INDEX.carousels : []
-  igCarousels = igCarousels.filter(isArticle)
   // An empty IG index (fresh store, sync not run yet) proves nothing about
   // deletions — skip the filter so the feed can never wipe itself out.
   const liveIds = igCarousels.length ? new Set(igCarousels.map((c) => String(c.id))) : null
@@ -129,7 +122,7 @@ export default requireSession(async (req) => {
 
   if (path === '/content/media/index.json') {
     const igCarousels = await readIgIndex()
-    return json({ carousels: igCarousels.filter(isArticle) })
+    return json({ carousels: igCarousels })
   }
 
   const deletedMediaIds = await readDeletedMediaIds()
