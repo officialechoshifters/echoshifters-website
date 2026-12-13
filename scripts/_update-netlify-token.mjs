@@ -28,6 +28,9 @@ if (!Array.isArray(vars)) {
 }
 
 const updates = [{ key: 'IG_ACCESS_TOKEN', values: [{ value: igToken, context: 'all' }] }]
+// Stamp when the env token was set so the functions can tell a freshly renewed
+// env token apart from an older token still stored in Blobs.
+updates.push({ key: 'IG_ACCESS_TOKEN_SET_AT', values: [{ value: new Date().toISOString(), context: 'all' }] })
 for (const key of ['IG_USER_ID', 'IG_SYNC_TOKEN']) {
   const existing = vars.find((v) => v.key === key)
   const value = env[key] || existing?.values?.[0]?.value

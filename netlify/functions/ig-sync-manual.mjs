@@ -21,7 +21,10 @@ export default async (req) => {
   if (url.searchParams.get('ig_debug') === '1') {
     const token = await getIgToken()
     const userId = env('IG_USER_ID')
-    const out = { userId, tokenConfigured: Boolean(token) }
+    // Which source won, without printing the token itself.
+    const stored = await store().get('config/ig-token', { type: 'json' }).catch(() => null)
+    const source = stored && stored.token === token ? `blobs (refreshed ${stored.refreshedAt || 'n/a'})` : 'IG_ACCESS_TOKEN env var'
+    const out = { userId, tokenConfigured: Boolean(token), tokenSource: source }
     const q = (path) => fetch(`https://graph.instagram.com/${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`).then((r) => r.json())
     try {
       out.me = await q('me?fields=id,username,media_count')
@@ -96,8 +99,12 @@ export default async (req) => {
   // for posts that are STILL on Instagram are dropped too — a leftover one
   // would keep a live post off the site. `ids=<media_id,...>` (or the
   // IG_REMOVED_MEDIA_IDS environment variable) additionally tombstones those
-  // posts first.
+  // posts first. `token=reset` drops a stale stored access token (one left over
+  // from an older token) so IG_ACCESS_TOKEN is used again.
   if (url.searchParams.get('reset') === '1') {
+    if (url.searchParams.get('token_reset') === '1') {
+      await store().delete('config/ig-token').catch(() => {})
+    }
     const pruneIds = [...(url.searchParams.get('ids') || '').split(','), ...env('IG_REMOVED_MEDIA_IDS').split(',')]
       .map((s) => s.trim()).filter(Boolean)
     if (pruneIds.length) await addDeletedMediaIds(pruneIds, 'article removed')

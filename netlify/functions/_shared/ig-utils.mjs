@@ -19,13 +19,25 @@ export function store() {
 // permissions" on every post. Entries with no account (written before tagging
 // existed) are trusted only when no env token is configured, since the env var
 // is then the deliberate source of truth.
+//
+// An operator who sets IG_ACCESS_TOKEN in Netlify expects the site to use it.
+// So when both exist, the stored token is only preferred while it is newer than
+// the env var — i.e. it came from a successful daily refresh after the env var
+// was set. Anything else is a leftover from an older token.
+const ENV_SET_EPOCH_MS = Date.parse(process.env.IG_ACCESS_TOKEN_SET_AT || '')
+
 export async function getIgToken() {
   const s = store()
   const entry = await s.get('config/ig-token', { type: 'json' }).catch(() => null)
   if (entry && entry.token) {
     const currentAccount = env('IG_USER_ID')
+    const envToken = process.env.IG_ACCESS_TOKEN || ''
+    const storedAt = Date.parse(entry.refreshedAt || '') || 0
+    // A stored token that predates the env token (IG_ACCESS_TOKEN_SET_AT is the
+    // timestamp written by the renewal script) is stale: use the env token.
+    if (envToken && storedAt && Number.isFinite(ENV_SET_EPOCH_MS) && storedAt < ENV_SET_EPOCH_MS) return envToken
     if (!currentAccount) return entry.token
-    if (!entry.account) return process.env.IG_ACCESS_TOKEN || entry.token
+    if (!entry.account) return envToken || entry.token
     if (String(entry.account) === String(currentAccount)) return entry.token
   }
   return process.env.IG_ACCESS_TOKEN || ''

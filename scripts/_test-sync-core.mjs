@@ -27,7 +27,7 @@ import { isVideoMedia } from '../netlify/functions/_shared/media-rules.mjs'
 // it shows up in the function log instead of failing silently.
 function tokenProblem(errorBody) {
   const error = errorBody?.error || {}
-  if (error.code === 190) return 'The Instagram access token is expired or was revoked. Generate a new token (see README · “Renewing the Instagram token”) and update IG_ACCESS_TOKEN.'
+  if (error.code === 190) return 'The Instagram access token is expired or was revoked. Generate a new token (see README · “Renewing the Instagram token”) and update IG_ACCESS_TOKEN. If a new token was just set, clear an older stored one with ?reset=1&token_reset=1.'
   if (error.code === 4 || error.code === 17 || error.code === 32) return 'The Instagram API rate limit was hit; the next scheduled run retries automatically.'
   return 'The Instagram API returned an error (see detail).'
 }
