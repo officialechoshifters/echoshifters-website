@@ -1,0 +1,17 @@
+{
+  "posted_at": "2026-11-24T23:39:55.843323+00:00",
+  "media_id": "18101547116407563",
+  "permalink": "https://www.instagram.com/p/DgJJ-pHCrk7/",
+  "username": "echoshifters",
+  "story_media_id": "",
+  "story_permalink": "",
+  "story_error": "",
+  "caption": "AI & BUSINESS:\n\nOpenAI's chief scientist proposes using perplexity metrics to slow AI development acceleration. The idea addresses growing concerns about AI systems reaching recursive self-improvement.\n\nA METR report revealed Anthropic's AI research pace doubled by October, driven by AI-assisted R&D. Restrictions on the report limited transparency about resource allocation between capability and safety research.\n\nThe Riemann Hypothesis breakthrough by an Anthropic researcher using an unreleased model intensified fears of imminent recursive self-improvement. Experts warn such capabilities could lead to uncontrollable AI advancement.\n\nJakub Pachocki suggests replacing FLOPS as a capability metric with perplexity—a measure of how well models predict text sequences. Lower perplexity correlates with broader model capabilities.\n\nThe proposal has gained traction as industry leaders seek enforceable mechanisms to slow frontier AI progress amid safety concerns. However, achieving consensus remains challenging.\n\nPachocki's approach aims to create a more precise benchmark than computational power alone, addressing the limitations of current AI governance frameworks.",
+  "article": {
+    "title": "OpenAI chief scientist thinks ‘perplexity’ might be the key to coordinating an AI slowdown | Fortune",
+    "source": "Fortune",
+    "category": "technology",
+    "url": "https://fortune.com/2026/11/24/openai-chief-scientist-thinks-perplexity-might-be-the-key-to-coordinating-an-ai-slowdown/",
+    "published_at": "2026-11-24T22:08:40"
+  }
+}

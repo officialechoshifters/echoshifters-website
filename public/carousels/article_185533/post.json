@@ -1,0 +1,17 @@
+{
+  "posted_at": "2026-11-22T10:48:22.137822+00:00",
+  "media_id": "18111515330627146",
+  "permalink": "https://www.instagram.com/p/DgCoFhqisHZ/",
+  "username": "echoshifters",
+  "story_media_id": "",
+  "story_permalink": "",
+  "story_error": "",
+  "caption": "BUSINESS & CULTURE:\n\nTekken 8, Bandai Namco's latest fighting game, exclusively uses Unreal Engine 5 across PlayStation 5, Windows, and Xbox Series X/S, marking a shift from previous titles built on older engines. The move aligns with the franchise's transition to home-first releases, dropping legacy console support entirely.\n\nThe decision reflects strategic priorities: UE5's tools accelerate character and stage creation, allowing for 32+ launch characters and rapid updates like Eddy and Anna. Fidelity features such as Nanite and Lumen enable realistic character models and destructible stages without manual optimization. Tekken 8 also eliminates arcade dependencies, enabling cross-play for the first time in series history.\n\nUnlike Capcom's RE Engine approach, Bandai leverages Epic's rented technology to prioritize content over code. This reduces reliance on specialized engine programmers, focusing instead on animators and designers. System requirements demand a GTX 1050Ti minimum, with a strict 60 fps target, rejecting UE5's typical 30 fps aesthetic.\n\nTekken 8 introduces Heat mechanics that discourage defensive play, promoting forward aggression through chip damage and guard breaks. Tornado replaces traditional extenders, standardizing juggle routes while new systems like Special Style one-button combos simplify entry for newcomers.\n\nBandai's choice reveals a broader industry trend: leveraging established engines to prioritize creative output over technical ownership, especially in competitive genres where content velocity drives engagement.",
+  "article": {
+    "title": "Why Tekken 8 Bet on Unreal Engine 5: The Rented Blockbuster Tech Behind Aggressive 3D Fighting",
+    "source": "Dev.to",
+    "category": "technology",
+    "url": "https://dev.to/wlz/why-tekken-8-bet-on-unreal-engine-5-the-rented-blockbuster-tech-behind-aggressive-3d-fighting-20ff",
+    "published_at": "2026-11-21T20:36:40"
+  }
+}

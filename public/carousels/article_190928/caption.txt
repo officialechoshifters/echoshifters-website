@@ -1,0 +1,13 @@
+AI & BUSINESS:
+
+OpenAI's chief scientist proposes using perplexity metrics to slow AI development acceleration. The idea addresses growing concerns about AI systems reaching recursive self-improvement.
+
+A METR report revealed Anthropic's AI research pace doubled by October, driven by AI-assisted R&D. Restrictions on the report limited transparency about resource allocation between capability and safety research.
+
+The Riemann Hypothesis breakthrough by an Anthropic researcher using an unreleased model intensified fears of imminent recursive self-improvement. Experts warn such capabilities could lead to uncontrollable AI advancement.
+
+Jakub Pachocki suggests replacing FLOPS as a capability metric with perplexity—a measure of how well models predict text sequences. Lower perplexity correlates with broader model capabilities.
+
+The proposal has gained traction as industry leaders seek enforceable mechanisms to slow frontier AI progress amid safety concerns. However, achieving consensus remains challenging.
+
+Pachocki's approach aims to create a more precise benchmark than computational power alone, addressing the limitations of current AI governance frameworks.

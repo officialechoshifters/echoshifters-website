@@ -1,0 +1,11 @@
+AI & BUSINESS:
+
+Senator Bernie Sanders has called for AI to be declared a national emergency, citing risks of uncontrolled systems and escalating cyber threats. His Senate speech emphasized urgent congressional action to address AI’s potential to disrupt critical infrastructure and accelerate job losses.
+
+Sanders referenced warnings from AI pioneers like Geoffrey Hinton and Anthropic’s Dario Amodei, who estimated a 25% chance of AI causing catastrophic failure. OpenAI’s Sam Altman previously warned of a "lights out for all of us" scenario. Recent AI-driven cyberattacks on governments have intensified calls for safeguards.
+
+Major AI firms are taking steps: Anthropic delayed its next model by six weeks, while OpenAI advocated for limits on AI surpassing human intelligence. UK Prime Minister Andy Burnham pledged to prioritize AI guardrails during the G20 presidency.
+
+Sanders’ push contrasts with Trump administration claims that existing rules suffice, arguing regulation could hinder U.S. competitiveness. Public opinion aligns with his stance, with 69% of Americans believing AI develops too fast.
+
+The political landscape shifts as Democrats gained control of Congress amid growing opposition to unchecked AI development. Experts stress global coordination is essential, noting that unilateral U.S. action won’t prevent other nations from advancing AI independently.
