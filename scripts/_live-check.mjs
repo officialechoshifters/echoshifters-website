@@ -14,5 +14,5 @@ const asset = (html.match(/assets\/index-[^"]+\.js/) || [])[0]
 if (asset) {
   const bundle = await fetch(`https://echoshifters.com/${asset}`)
   const code = await bundle.text()
-  console.log('bundle:', asset, bundle.status, '· findArticle present:', code.includes('findArticle'))
+  console.log('bundle:', asset, bundle.status, '· static index shipped:', code.includes('"carousels":[]'))
 }
