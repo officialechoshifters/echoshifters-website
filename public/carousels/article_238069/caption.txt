@@ -1,0 +1,11 @@
+SCIENCE:
+
+The Dark Energy Survey, a 20-year project analyzing thousands of supernovas and hundreds of millions of galaxies, has uncovered inconsistencies in the standard cosmological model that suggest a fundamental gap in our understanding of the universe's composition.
+
+Cosmologists established dark energy as comprising approximately 70% of the universe following 1998 supernova observations, with matter accounting for the remaining 30%. The DES mission, initially planned to end in 2018, extended its operations due to weather disruptions, gathering additional data that challenged the long-held 70-30 ratio.
+
+Simone Ferraro, a cosmologist at Lawrence Berkeley National Laboratory, described the findings as 'cracks in that model,' signaling a return to uncertainty after decades of stability in cosmological understanding. The survey's 758 nights of observation from Chile's Andes, using a 570-megapixel camera, significantly expanded the dataset beyond the initial 1998 findings.
+
+The project began in 2003 as a collaboration involving over 400 scientists from seven countries, aiming to measure dark energy's influence on cosmic expansion. Despite consistent results supporting the 70-30 model during earlier data analyses, the full dataset now indicates a more complex reality.
+
+This marks a significant shift from the 1998 discovery that first revealed dark energy's role in accelerating the universe's expansion—a finding that had stabilized cosmological models for over two decades.

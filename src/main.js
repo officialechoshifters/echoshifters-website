@@ -22,6 +22,13 @@ if (!publishableKey) {
 let clerk = null
 
 async function loadClerk() {
+  // Test seam: an automated harness can inject a stub before the bundle runs,
+  // so the members-only pages can be exercised without a real Clerk session.
+  // Nothing sets this flag in production.
+  if (window.__echoshiftersTestClerk) {
+    clerk = window.__echoshiftersTestClerk
+    return clerk
+  }
   if (clerk || !publishableKey) return clerk
   let clerkDomain
   try {
@@ -477,14 +484,131 @@ function articleImage(slide) {
     // `fallback` is then Instagram's own link, which the video element uses.
     const fallback = mediaUrl(slide?.fallback || '')
     const poster = /\/media\/.+\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
-    if (fallback && fallback !== file) {
-      return `<video src="${safeText(fallback)}"${poster} muted autoplay loop playsinline preload="metadata" data-insta="${safeText(fallback)}" data-local="${safeText(file)}"></video>`
-    }
-    // No Instagram link: play the copied file. If it cannot be decoded the
-    // video element shows its first frame (or stays blank) — never a broken icon.
-    return `<video src="${safeText(file)}"${poster} muted autoplay loop playsinline preload="metadata"></video>`
+    const src = fallback && fallback !== file ? fallback : file
+    // Autoplay with sound is only allowed after the visitor has interacted with
+    // the page. The element starts unmuted and asks for playback; when the
+    // browser refuses, `autoplayReel` retries muted so the reel never sits
+    // frozen. The sound button always overrides it.
+    return `<video src="${safeText(src)}"${poster} autoplay loop playsinline preload="metadata" data-reel="1"></video>`
   }
   return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
+}
+
+// Starts every reel: sound on if the browser allows it, muted otherwise.
+function autoplayReel(root = document) {
+  for (const video of root.querySelectorAll('video[data-reel]')) {
+    if (video.dataset.autoplayStarted === '1') continue
+    video.dataset.autoplayStarted = '1'
+    video.muted = false
+    video.play().catch(() => {
+      // Blocked until the visitor interacts: play silently and let the sound
+      // button (a gesture) switch audio back on.
+      video.muted = true
+      video.play().catch(() => {})
+      const muteBtn = video.closest('.reel-player, .article-cover')?.querySelector('.reel-mute')
+      if (muteBtn) {
+        muteBtn.classList.add('is-muted-auto')
+        muteBtn.setAttribute('aria-label', 'Turn sound on')
+      }
+    })
+  }
+}
+
+// YouTube-style control bar under every reel: play/pause, a draggable seek
+// bar with buffered track, elapsed/duration, and a sound toggle.
+function reelControlsHTML() {
+  return `<div class="reel-controls"><button type="button" class="reel-play" aria-label="Pause">❚❚</button><div class="reel-scrub" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="reel-buffer"></span><span class="reel-progress"></span><span class="reel-knob"></span></div><span class="reel-time">0:00 / 0:00</span><button type="button" class="reel-mute" aria-label="Turn sound on">🔇</button></div>`
+}
+
+function formatTime(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+  const total = Math.floor(seconds)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+// Wires the control bar to the <video> next to it inside `container`.
+function bindReelPlayer(container) {
+  if (!container) return
+  const video = container.querySelector('video')
+  const controls = container.querySelector('.reel-controls')
+  if (!video || !controls) return
+  const playBtn = controls.querySelector('.reel-play')
+  const scrub = controls.querySelector('.reel-scrub')
+  const progress = controls.querySelector('.reel-progress')
+  const buffer = controls.querySelector('.reel-buffer')
+  const knob = controls.querySelector('.reel-knob')
+  const time = controls.querySelector('.reel-time')
+  const muteBtn = controls.querySelector('.reel-mute')
+
+  const paint = () => {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0
+    const ratio = duration ? Math.min(1, video.currentTime / duration) : 0
+    progress.style.width = `${ratio * 100}%`
+    knob.style.left = `${ratio * 100}%`
+    if (video.buffered.length) {
+      const end = video.buffered.end(video.buffered.length - 1)
+      buffer.style.width = `${duration ? Math.min(100, (end / duration) * 100) : 0}%`
+    }
+    time.textContent = `${formatTime(video.currentTime)} / ${formatTime(duration)}`
+    scrub.setAttribute('aria-valuenow', String(Math.round(ratio * 100)))
+    playBtn.textContent = video.paused ? '▶' : '❚❚'
+    playBtn.setAttribute('aria-label', video.paused ? 'Play' : 'Pause')
+    const isMuted = video.muted || video.volume === 0
+    muteBtn.textContent = isMuted ? '🔇' : '🔊'
+    muteBtn.setAttribute('aria-label', isMuted ? 'Turn sound on' : 'Mute')
+  }
+
+  playBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    if (video.paused) {
+      // Pressing play is a gesture: allow sound with it.
+      video.muted = false
+      video.play().catch(() => {})
+    } else {
+      video.pause()
+    }
+  })
+
+  muteBtn.addEventListener('click', (event) => {
+    event.preventDefault()
+    video.muted = !video.muted
+    if (!video.muted && video.volume === 0) video.volume = 1
+    // Unmuting is a user gesture, so autoplay-with-sound is allowed from here.
+    if (!video.muted && video.paused) video.play().catch(() => {})
+    paint()
+  })
+
+  // Click or drag anywhere on the track to jump back and forth.
+  const seekTo = (clientX) => {
+    const duration = Number.isFinite(video.duration) ? video.duration : 0
+    if (!duration) return
+    const rect = scrub.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    video.currentTime = ratio * duration
+    paint()
+  }
+  let dragging = false
+  scrub.addEventListener('pointerdown', (event) => {
+    event.preventDefault()
+    dragging = true
+    scrub.setPointerCapture?.(event.pointerId)
+    seekTo(event.clientX)
+  })
+  scrub.addEventListener('pointermove', (event) => { if (dragging) seekTo(event.clientX) })
+  scrub.addEventListener('pointerup', () => { dragging = false })
+  scrub.addEventListener('pointercancel', () => { dragging = false })
+  scrub.addEventListener('keydown', (event) => {
+    const step = event.shiftKey ? 10 : 5
+    if (event.key === 'ArrowRight') { video.currentTime = Math.min(video.duration || 0, video.currentTime + step); event.preventDefault() }
+    if (event.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - step); event.preventDefault() }
+  })
+
+  for (const name of ['timeupdate', 'progress', 'loadedmetadata', 'durationchange', 'play', 'pause', 'volumechange', 'seeked']) {
+    video.addEventListener(name, paint)
+  }
+  // Double-click jumps back 10 seconds, like most video players.
+  video.addEventListener('dblclick', () => { video.currentTime = Math.max(0, video.currentTime - 10) })
+  paint()
 }
 
 // A slide is a video when it says so or when its file is an mp4 (reels are
@@ -566,7 +690,7 @@ function feedCardHTML(carousel) {
   const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
   const firstSlide = source?.url ? { ...(slides[0] || {}), fallback: source.url } : (slides[0] || {})
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span><span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
 
@@ -579,6 +703,15 @@ function flipCover(cover, dir) {
   const index = (Number(cover.dataset.index || 0) + dir + files.length) % files.length
   cover.dataset.index = index
   cover.querySelector('.cover-slide').innerHTML = articleImage({ file: files[index], kind: kinds[index], fallback: sources[index], text: '' })
+  // A reel needs its control bar after the video was swapped in.
+  const existing = cover.querySelector('.reel-cover-controls')
+  if (kinds[index] === 'video' || /\.mp4$/i.test(files[index] || '')) {
+    if (!existing) cover.insertAdjacentHTML('beforeend', `<span class="reel-cover-controls">${reelControlsHTML()}</span>`)
+    bindReelPlayer(cover)
+    autoplayReel(cover)
+  } else if (existing) {
+    existing.remove()
+  }
   return true
 }
 
@@ -605,10 +738,32 @@ function bindCoverSwipe(cover) {
   }, { passive: true })
 }
 
+// Reels on a card get the same control bar as the story view. Their video is
+// swapped in by flipCover, so the bar is rebound after every flip.
+function bindCoverReel(cover) {
+  if (!cover || !cover.querySelector('.reel-controls')) return
+  bindReelPlayer(cover)
+  if (cover.dataset.reelBound === '1') return
+  cover.dataset.reelBound = '1'
+}
+
 function bindFeed(feed) {
   if (!feed) return
-  feed.querySelectorAll('.article-cover').forEach(bindCoverSwipe)
+  feed.querySelectorAll('.article-cover').forEach((cover) => {
+    bindCoverSwipe(cover)
+    bindCoverReel(cover)
+  })
+  // Covers are silent until the visitor interacts (a grid of playing sound
+  // would be hostile); the control bar unlocks audio per card.
+  autoplayReel(feed)
   feed.onclick = (event) => {
+    // The control bar belongs to the video, not the card: clicking play, the
+    // scrub bar or the sound button must never open the story.
+    if (event.target.closest('.reel-controls')) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     // A swipe that flipped a cover shouldn't also trigger the card's article link.
     const cover = event.target.closest('.article-cover')
     if (cover && Date.now() - Number(cover.dataset.swipedAt || 0) < 600) {
@@ -989,6 +1144,18 @@ async function openArticle(id) {
   activeStory.render = () => {
     const slide = slides[activeStory.index] || {}
     stage.innerHTML = `${articleImage(slide)}<div class="slide-label">${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</div>`
+    if (isVideoSlide(slide)) {
+      // The stage is a flex row; the player column stacks the video and its
+      // control bar underneath it.
+      const player = document.createElement('div')
+      player.className = 'reel-player'
+      player.style.width = '100%'
+      while (stage.firstChild) player.appendChild(stage.firstChild)
+      player.insertAdjacentHTML('beforeend', reelControlsHTML())
+      stage.appendChild(player)
+      bindReelPlayer(player)
+      autoplayReel(player)
+    }
     progress.textContent = `${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`
   }
   document.querySelector('.prev').onclick = () => goToStory(-1)

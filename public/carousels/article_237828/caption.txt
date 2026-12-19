@@ -1,0 +1,13 @@
+AI & TECHNOLOGY:
+
+Brazilian cybersecurity advocate Veronyka Gimenes warns of a 'pandemic of cyberattacks' affecting government agencies and corporations nationwide. Her urgent call for federal intervention follows escalating breaches targeting entities from Brazil's National Treasury to Gol Airlines and Santos port authority.
+
+Gimenes developed TybyrIA, an open-source AI tool detecting LGBTQIA+ hate speech online, and organized protests demanding Meta's neutrality during elections. She advocates using AI systems to safeguard public services, urging the government to declare a digital emergency.
+
+The cybersecurity expert recently became the only Brazilian named in TIME 100 AI 2026, ranking among the 100 most influential people globally in AI. Her work with Código Não Binário and open-source tools has established a new framework for AI-driven cybersecurity in Brazil's critical infrastructure.
+
+Her advocacy extends beyond technology; she grew up in São Paulo's Cambuci neighborhood surrounded by graffiti art and activist culture. Her career began in 2013 with São Paulo's Prefeitura, where she digitally transformed public consultations while confronting tech monopolies.
+
+Gimenes' approach combines technical expertise with social justice, reflecting her early experiences with racism and her grandmother's influence. She emphasizes direct action, noting her protests against Meta's election interference as evidence of 'making a fuss' to protect democratic processes.
+
+Her framework demonstrates how AI can be harnessed not just for security but for social equity—turning digital tools into instruments of both protection and inclusion.

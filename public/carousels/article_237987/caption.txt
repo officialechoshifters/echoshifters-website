@@ -1,0 +1,11 @@
+AI & TECHNOLOGY:
+
+Singapore's Communicable Diseases Agency leverages AI to predict flu and COVID-19 trends up to four weeks in advance, enhancing public health preparedness. The Disease Forecasting Hub integrates multiple models for more reliable weekly forecasts.
+
+The hub now combines six distinct models analyzing case numbers, hospitalizations, and test positivity rates. Three models use deep learning and machine learning trained on historical data, while an epidemiological model considers disease spread dynamics. Two time-series foundation models, pre-trained on extensive historical datasets, complement the ensemble approach.
+
+Dr. Zubaidah Said explained that previous forecasting relied on single models, making the new system more robust by aggregating multiple approaches. Mr. Alvin Han emphasized forecasts depend on data quality and historical trends, noting they do not guarantee perfect predictions as disease patterns can shift unexpectedly.
+
+Weekly forecasts inform public health planning without overstating precision, drawing on comprehensive data analysis. The system does not aim to detect new pathogens but supports surveillance through integrated community monitoring.
+
+This approach reflects Singapore's strategic shift toward predictive public health infrastructure, blending AI with traditional epidemiology to anticipate outbreaks rather than merely respond to them.

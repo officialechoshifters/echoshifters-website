@@ -1,0 +1,116 @@
+// Test seam: runs before the app bundle. Stubs the gated endpoints with one
+// reel + one image carousel, fakes a signed-in Clerk user, and exposes a
+// scripted check that drives the player and reports what it did.
+//
+// A plain <script> runs before the module bundle (modules are deferred), so
+// window.fetch is already replaced when the app starts fetching.
+;(function () {
+const REEL_ID = '18157205521541899'
+const reel = {
+  id: '18157205521541899',
+  caption_text: 'AUTOMATION & AI:\nRobots learn to fold laundry',
+  topic: 'AI',
+  media_type: 'VIDEO',
+  timestamp: '2026-12-01T10:00:00+0000',
+  slides: [{ id: 'title_text', kind: 'video', file: '/media/carousels/article_IG_18157205521541899/slide_1.mp4', text: 'Robots learn to fold laundry' }],
+  video_sources: [],
+  tags: ['automation'],
+}
+const imagePost = {
+  id: '999',
+  caption_text: 'BUSINESS:\nA quiet shift in pricing',
+  topic: 'Business',
+  media_type: 'CAROUSEL_ALBUM',
+  timestamp: '2026-11-30T10:00:00+0000',
+  slides: [
+    { id: 'title_text', kind: 'image', file: '/media/carousels/article_IG_999/slide_1.jpg', text: 'A quiet shift in pricing' },
+    { id: 'slide_2', kind: 'image', file: '/media/carousels/article_IG_999/slide_2.jpg', text: '' },
+  ],
+  tags: [],
+}
+const realFetch = window.fetch.bind(window)
+window.__qaVideoBytes = null
+const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+window.fetch = async (input, init) => {
+  const url = String(input)
+  if (url.includes('/content/media/index.json') || url.includes('/content/carousels/index.json')) return json({ carousels: [reel, imagePost] })
+  if (url.includes('/content/slides/')) return json({ slides: [] })
+  if (url.includes('/content/caption/')) return new Response('Caption text', { headers: { 'content-type': 'text/plain' } })
+  if (url.endsWith('.mp4')) return new Response('', { status: 204 })
+  if (url.includes('/media/')) return new Response('', { status: 204 })
+  return new Response('', { status: 404 })
+}
+// Clerk is loaded from a CDN inside the app; give it a signed-in user instead.
+const qaUser = { id: 'qa', primaryEmailAddress: { emailAddress: 'qa@example.com' }, username: 'qa' }
+const qaClerk = { user: qaUser, load: async () => {}, addListener() {}, mountUserButton() {},
+  client: { signUp: { attemptComplete: () => {} } }, session: { getToken: async () => '' }, isSignedIn: true }
+window.__echoshiftersClerk = qaClerk
+window.__echoshiftersTestClerk = qaClerk
+window.__qaErrors = []
+window.addEventListener('error', (e) => window.__qaErrors.push(String(e.message)))
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+
+window.__qa = {
+  async run() {
+    location.hash = '#page/articles'
+    await wait(2000)
+    location.hash = '#article/18157205521541899'
+    await wait(3500)
+    const video = document.querySelector('.reel-player video')
+    const controls = document.querySelector('.reel-player .reel-controls')
+    const report = {
+      story: {
+        hash: location.hash,
+        mainText: (document.querySelector('main')?.innerText || '').slice(0, 60),
+        hasLockedPage: Boolean(document.querySelector('.locked')),
+        hasVideo: Boolean(video),
+        hasControls: Boolean(controls),
+        startMuted: video?.muted,
+        duration: Number(video?.duration?.toFixed?.(2)) || null,
+        timeText: controls?.querySelector('.reel-time')?.textContent,
+        videoDiagnostics: video ? { src: video.currentSrc || video.src, readyState: video.readyState, networkState: video.networkState, error: video.error ? `${video.error.code}: ${video.error.message}` : null, videoWidth: video.videoWidth, videoHeight: video.videoHeight } : null,
+      },
+    }
+    // Sound button → audio on.
+    controls?.querySelector('.reel-mute')?.click()
+    await wait(800)
+    // Drag the scrub bar to ~60%.
+    const scrub = controls?.querySelector('.reel-scrub')
+    const rect = scrub?.getBoundingClientRect()
+    if (rect) {
+      scrub.dispatchEvent(new PointerEvent('pointerdown', { clientX: rect.left + rect.width * 0.6, bubbles: true, pointerId: 1 }))
+      scrub.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
+    }
+    await wait(1200)
+    report.afterSeek = {
+      muted: video?.muted,
+      currentTime: Number(video?.currentTime?.toFixed?.(2)),
+      expectedAround: Number(((video?.duration || 0) * 0.6).toFixed(2)),
+      timeText: controls?.querySelector('.reel-time')?.textContent,
+      progressBar: controls?.querySelector('.reel-progress')?.style.width,
+      playLabel: controls?.querySelector('.reel-play')?.getAttribute('aria-label'),
+    }
+    // Pause via the button.
+    controls?.querySelector('.reel-play')?.click()
+    await wait(400)
+    report.paused = video?.paused
+    // Jump back 10 s with a double click.
+    const before = video?.currentTime
+    video?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await wait(300)
+    report.doubleClickJump = { before: Number(before?.toFixed?.(2)), after: Number(video?.currentTime?.toFixed?.(2)) }
+    return report
+  },
+  async feed() {
+    location.hash = '#page/articles'
+    await wait(2200)
+    const cover = document.querySelector('.article-cover')
+    const bar = cover?.querySelector('.reel-cover-controls .reel-time')
+    cover?.querySelector('.reel-controls .reel-play')?.click()
+    await wait(500)
+    return { coverHasBar: Boolean(bar), coverTime: bar?.textContent || '', stillOnFeed: location.hash.startsWith('#page/articles'), cards: document.querySelectorAll('.article-card, .article-row').length, locked: Boolean(document.querySelector('.locked')) }
+  },
+}
+window.__qaReady = true
+})()

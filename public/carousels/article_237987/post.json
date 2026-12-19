@@ -1,0 +1,17 @@
+{
+  "posted_at": "2026-12-19T14:45:03.721428+00:00",
+  "media_id": "17921974101263561",
+  "permalink": "https://www.instagram.com/p/DhIkozbCjAW/",
+  "username": "echoshifters",
+  "story_media_id": "",
+  "story_permalink": "",
+  "story_error": "",
+  "caption": "AI & TECHNOLOGY:\n\nSingapore's Communicable Diseases Agency leverages AI to predict flu and COVID-19 trends up to four weeks in advance, enhancing public health preparedness. The Disease Forecasting Hub integrates multiple models for more reliable weekly forecasts.\n\nThe hub now combines six distinct models analyzing case numbers, hospitalizations, and test positivity rates. Three models use deep learning and machine learning trained on historical data, while an epidemiological model considers disease spread dynamics. Two time-series foundation models, pre-trained on extensive historical datasets, complement the ensemble approach.\n\nDr. Zubaidah Said explained that previous forecasting relied on single models, making the new system more robust by aggregating multiple approaches. Mr. Alvin Han emphasized forecasts depend on data quality and historical trends, noting they do not guarantee perfect predictions as disease patterns can shift unexpectedly.\n\nWeekly forecasts inform public health planning without overstating precision, drawing on comprehensive data analysis. The system does not aim to detect new pathogens but supports surveillance through integrated community monitoring.\n\nThis approach reflects Singapore's strategic shift toward predictive public health infrastructure, blending AI with traditional epidemiology to anticipate outbreaks rather than merely respond to them.",
+  "article": {
+    "title": "Singapore's Communicable Diseases Agency using AI to forecast COVID-19, flu activity up to 4 weeks ahead",
+    "source": "CNA",
+    "category": "technology",
+    "url": "https://www.channelnewsasia.com/singapore/communicable-diseases-agency-artificial-intelligence-forecast-covid-19-flu-6725431",
+    "published_at": "2026-12-19T09:00:30"
+  }
+}
