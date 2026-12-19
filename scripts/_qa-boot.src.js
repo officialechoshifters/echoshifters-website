@@ -69,6 +69,7 @@ window.__qa = {
         startMuted: video?.muted,
         duration: Number(video?.duration?.toFixed?.(2)) || null,
         timeText: controls?.querySelector('.reel-time')?.textContent,
+        frame: (() => { const r = video?.getBoundingClientRect(); return r ? `${Math.round(r.width)}x${Math.round(r.height)} ratio ${(r.width / r.height).toFixed(3)} fit ${getComputedStyle(video).objectFit}` : null })(),
         videoDiagnostics: video ? { src: video.currentSrc || video.src, readyState: video.readyState, networkState: video.networkState, error: video.error ? `${video.error.code}: ${video.error.message}` : null, videoWidth: video.videoWidth, videoHeight: video.videoHeight } : null,
       },
     }
@@ -105,11 +106,13 @@ window.__qa = {
   async feed() {
     location.hash = '#page/articles'
     await wait(2200)
+    const covers = [...document.querySelectorAll('.article-cover')]
+    const sized = covers.map((c) => { const r = c.getBoundingClientRect(); const v = c.querySelector('video') || c.querySelector('img'); const vr = v?.getBoundingClientRect(); return { kind: c.dataset.kinds?.includes('video') ? 'video' : 'image', cover: `${Math.round(r.width)}x${Math.round(r.height)}`, media: vr ? `${Math.round(vr.width)}x${Math.round(vr.height)}` : '', fit: v ? getComputedStyle(v).objectFit : '' } })
     const cover = document.querySelector('.article-cover')
     const bar = cover?.querySelector('.reel-cover-controls .reel-time')
     cover?.querySelector('.reel-controls .reel-play')?.click()
     await wait(500)
-    return { coverHasBar: Boolean(bar), coverTime: bar?.textContent || '', stillOnFeed: location.hash.startsWith('#page/articles'), cards: document.querySelectorAll('.article-card, .article-row').length, locked: Boolean(document.querySelector('.locked')) }
+    return { coverHasBar: Boolean(bar), coverTime: bar?.textContent || '', stillOnFeed: location.hash.startsWith('#page/articles'), cards: document.querySelectorAll('.article-card, .article-row').length, locked: Boolean(document.querySelector('.locked')), sized }
   },
 }
 window.__qaReady = true

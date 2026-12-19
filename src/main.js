@@ -1145,14 +1145,16 @@ async function openArticle(id) {
     const slide = slides[activeStory.index] || {}
     stage.innerHTML = `${articleImage(slide)}<div class="slide-label">${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</div>`
     if (isVideoSlide(slide)) {
-      // The stage is a flex row; the player column stacks the video and its
-      // control bar underneath it.
+      // The player column stacks the video and its control bar underneath it;
+      // the slide label stays in the stage where the carousel positions it.
       const player = document.createElement('div')
       player.className = 'reel-player'
-      player.style.width = '100%'
-      while (stage.firstChild) player.appendChild(stage.firstChild)
+      const video = stage.querySelector('video')
+      const label = stage.querySelector('.slide-label')
+      stage.replaceChildren(player, label ? label : '')
+      if (label) stage.appendChild(label)
+      player.appendChild(video)
       player.insertAdjacentHTML('beforeend', reelControlsHTML())
-      stage.appendChild(player)
       bindReelPlayer(player)
       autoplayReel(player)
     }
