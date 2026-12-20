@@ -28,6 +28,8 @@ const imagePost = {
   ],
   tags: [],
 }
+// A Culture post: its topic page is gone, but the story stays in the journal.
+const culturePost = { ...imagePost, id: '998', topic: 'Culture', caption_text: 'CULTURE:\nA gallery reopens', slides: [{ ...imagePost.slides[0], file: '/media/carousels/article_IG_998/slide_1.jpg', text: 'A gallery reopens' }] }
 // A second reel so the "only one plays at a time" rule can be checked.
 const reel2 = { ...reel, id: '18157205521541900', caption_text: 'AUTOMATION & AI:\nSecond reel', slides: [{ ...reel.slides[0], file: '/media/carousels/article_IG_18157205521541900/slide_1.mp4' }] }
 const realFetch = window.fetch.bind(window)
@@ -35,7 +37,7 @@ window.__qaVideoBytes = null
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 window.fetch = async (input, init) => {
   const url = String(input)
-  if (url.includes('/content/media/index.json') || url.includes('/content/carousels/index.json')) return json({ carousels: [reel, reel2, imagePost] })
+  if (url.includes('/content/media/index.json') || url.includes('/content/carousels/index.json')) return json({ carousels: [reel, reel2, imagePost, culturePost] })
   if (url.includes('/content/slides/')) return json({ slides: [] })
   if (url.includes('/content/caption/')) return new Response('Caption text', { headers: { 'content-type': 'text/plain' } })
   if (url.endsWith('.mp4')) return new Response('', { status: 204 })
@@ -64,7 +66,8 @@ window.__qa = {
       cards: covers.length,
       videos: videos.length,
       allPaused: videos.every((v) => v.paused),
-      playButtons: covers.filter((c) => c.querySelector('.cover-play-badge')).length,
+      badges: covers.filter((c) => c.querySelector('.cover-play-badge')).length,
+      playButtons: covers.filter((c) => c.querySelector('.reel-play')).length,
       playLabels: covers.map((c) => c.querySelector('.reel-play')?.getAttribute('aria-label')).filter(Boolean),
     }
     // Play the first reel: only that one should play.
@@ -80,6 +83,18 @@ window.__qa = {
     await wait(400)
     const afterPause = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')) }
     return { initial, afterFirst, afterSecond, afterPause }
+  },
+  async topics() {
+    location.hash = '#page/topics'
+    await wait(1800)
+    const rows = [...document.querySelectorAll('.topic-row')].map((r) => r.querySelector('b')?.textContent?.trim())
+    location.hash = '#page/topic/culture'
+    await wait(1200)
+    const culturePage = { heading: document.querySelector('main h1')?.innerText?.replace(/\s+/g, ' '), back: document.querySelector('main .back-link')?.getAttribute('href') }
+    location.hash = '#page/articles'
+    await wait(1800)
+    const ids = [...document.querySelectorAll('.article-card')].map((c) => c.dataset.articleId)
+    return { topicRows: rows, culturePage, journalCount: ids.length, journalHasCulture: ids.includes('998') }
   },
   async story() {
     location.hash = '#article/18157205521541899'

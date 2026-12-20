@@ -112,6 +112,57 @@ export async function writeDeletedMediaIds(records) {
   await store().setJSON(TOMBSTONES_KEY, { ids: [...byId.values()].slice(-TOMBSTONES_CAP) })
 }
 
+// Topics a reel can carry. Reels are hand-made and filed by hand: the six
+// topics below are the only ones allowed (no Culture, Health, Sports,
+// Environment or Lifestyle), and a caption that matches none gets the default.
+export const REEL_TOPICS = ['AI', 'Politics', 'Business', 'Finance', 'Technology', 'Science']
+export const REEL_DEFAULT_TOPIC = 'Technology'
+
+// Keyword hints used when a caption does not name one of the six topics
+// directly. Ordered: the first topic with a matching keyword wins.
+const REEL_TOPIC_HINTS = [
+  ['AI', ['artificial intelligence', 'chatbot', 'machine learning', 'neural', 'robot', 'algorithm', 'software sent']],
+  ['Politics', ['election', 'vote', 'voters', 'government', 'policy', 'president', 'parliament', 'senate', 'political', 'minister', 'lawmakers']],
+  ['Finance', ['stock', 'stocks', 'markets', 'market', 'inflation', 'interest rate', 'bond', 'invest', 'investor', 'price', 'prices', 'bank', 'economy', 'gdp', 'dollar', 'euro', 'tariff', 'trade']],
+  ['Business', ['company', 'companies', 'ceo', 'startup', 'corporate', 'earnings', 'retail', 'brand', 'factory', 'business', 'firm', 'merger', 'acquisition']],
+  ['Science', ['study', 'studies', 'research', 'researcher', 'researchers', 'scientist', 'scientists', 'experiment', 'brain', 'sleep', 'memory', 'tree', 'trees', 'species', 'dna', 'gene', 'genes', 'climate', 'lake', 'lakes', 'cell', 'cells', 'university', 'laboratory', 'lab', 'physics', 'biology', 'chemistry', 'space', 'planet', 'methane', 'ecosystem', 'protein', 'virus', 'vaccine', 'disease', 'health']],
+  ['Technology', ['chip', 'chips', 'phone', 'software', 'internet', 'computer', 'app', 'digital', 'cyber', 'data center', 'device', 'gadget', 'tech']],
+]
+
+function captionHasWord(text, word) {
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)
+}
+
+// Picks the reel topic from the caption: a topic named directly in the caption
+// wins, then a keyword hint, then the default. Never returns a topic outside
+// REEL_TOPICS.
+//
+// The caption is cleaned first. Every reel ends with a boilerplate footer
+// ("Follow @echoshifters for politics, tech & business, explained…") and may
+// carry a line like "Visuals are AI-generated illustrations" or a link such as
+// "sunday.ai/blog". None of those name the reel's topic — strip them.
+export function reelTopicFromCaption(caption) {
+  const text = String(caption || '')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b[\w-]+\.ai\b/gi, ' ')
+    .replace(/\bai[\s-]*generated\b/gi, ' ')
+    .replace(/^\s*follow\s+@[\w.]+.*$/gim, ' ')
+    .replace(/^\s*(visuals|images?|illustrations?|graphics?)\s+(are|is)\s+ai[^\n]*$/gim, ' ')
+    .replace(/^\s*sources?:.*$/gim, ' ')
+  for (const topic of REEL_TOPICS) {
+    if (topic === 'AI' ? /(^|[^a-z0-9])ai([^a-z0-9]|$)/i.test(text) : captionHasWord(text, topic)) return topic
+  }
+  for (const [topic, words] of REEL_TOPIC_HINTS) {
+    if (words.some((word) => captionHasWord(text, word))) return topic
+  }
+  return REEL_DEFAULT_TOPIC
+}
+
+export function isReelTopicAllowed(topic) {
+  return REEL_TOPICS.includes(String(topic || '').trim())
+}
+
 const TOPIC_CATALOG = ['AI', 'Business', 'Culture', 'Finance', 'Health', 'Lifestyle', 'Politics', 'Science', 'Sports', 'Technology', 'Environment']
 
 // Pre-merge labels still seen on older captions resolve to the topic that

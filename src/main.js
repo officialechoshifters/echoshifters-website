@@ -67,7 +67,7 @@ document.querySelector('#app').innerHTML = `
     <div class="ticker"><span><b>✦</b> NEW PERSPECTIVES, BIWEEKLY</span><span>DESIGNED FOR THE CURIOUS</span><span><b>✦</b> ECHOSHIFTERS / EST. 2026</span></div>
     <section id="about" class="section"><div class="about"><h2>A publication for<br><em>the in-between.</em></h2><div class="about-copy"><p>News moves fast, but accuracy shouldn't be compromised. We track breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.</p></div></div></section>
     <section id="articles" class="section"><div class="section-head"><h2>Top<br><em>news.</em></h2><p class="section-intro">The latest stories from the journal.</p></div><div id="carousel-feed" class="carousel-feed" data-feed="home"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way. Sign in to access the journal when it launches.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>
-    <section id="topics" class="section"><div class="section-head"><h2>Follow your<br><em>curiosity.</em></h2><p class="section-intro">Explore the subjects that keep us looking closer.</p></div><div class="topics-grid">${['AI','Business','Culture','Finance','Health','Lifestyle','Politics','Science','Sports','Technology','Environment'].map((topic, index) => `<a class="topic-card" href="#page/topic/${topicToSlug(topic)}"><span class="topic-number">${String(index + 1).padStart(2, '0')}</span><span>${topic}</span><span class="topic-arrow">↗</span></a>`).join('')}</div></section>
+    <section id="topics" class="section"><div class="section-head"><h2>Follow your<br><em>curiosity.</em></h2><p class="section-intro">Explore the subjects that keep us looking closer.</p></div><div class="topics-grid">${['AI','Business','Finance','Politics','Science','Technology'].map((topic, index) => `<a class="topic-card" href="#page/topic/${topicToSlug(topic)}"><span class="topic-number">${String(index + 1).padStart(2, '0')}</span><span>${topic}</span><span class="topic-arrow">↗</span></a>`).join('')}</div></section>
     <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h1>Let’s make<br><em>contact.</em></h1><p>The ECHOSHIFTERS contact desk is being prepared. Final contact details and an enquiry form will be added here.</p><a class="primary" href="mailto:contact@echoshifters.com">Contact us →</a><p class="contact-fallback">Or write to <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p></div></section>
     <section id="newsletter" class="section"><div class="newsletter"><div><div class="eyebrow">The biweekly dispatch — coming soon</div><h2>A little light for your inbox, soon.</h2><p>One thoughtful note every two weeks. No noise, no rush, just the good stuff. Signups open when the first issue lands.</p></div><a class="newsletter-cta" id="newsletter-action" href="#page/newsletter">See what's coming →</a></div></section>
   </main>
@@ -139,7 +139,14 @@ function renderAboutPage() {
   document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">About</div><h1>A publication for<br><em>the in-between.</em></h1><p class="page-lead">ECHOSHIFTERS brings together writing, thinking, and visual culture for people who find energy in the hours others overlook.</p><div class="stat-row"><div class="stat"><b>2026</b><span>Established</span></div><div class="stat"><b>01</b><span>Biweekly dispatch</span></div><div class="stat"><b>10+</b><span>Stories published</span></div></div><div class="value-list"><div class="value-item"><h3>Independent</h3><p>Our own desk selects every story and verifies it against trusted global publishers, with no outside agenda shaping what you read.</p></div><div class="value-item"><h3>Curious</h3><p>We chase the questions behind the headlines, following breaking coverage until the facts hold up.</p></div><div class="value-item"><h3>Visual</h3><p>Every story is told as a visual carousel, pairing sharp imagery with verified context you can absorb in seconds.</p></div></div></section>`
 }
 
-const TOPIC_CATALOG = [['AI','Automation, models, and what intelligence means next.'],['Business','How companies and economies work, and how they break.'],['Culture','Visual culture, the work of making, and the ideas shaping how we live together.'],['Finance','Markets, capital flows, and the decisions that move them.'],['Health','Bodies, care, and the science of well-being.'],['Lifestyle','How we spend time, space, and attention.'],['Politics','Power, policy, and the people in between.'],['Science','Discovery, evidence, and the long view.'],['Sports','Competition, culture, and the human limit.'],['Technology','The tools rewriting our routines.'],['Environment','Climate, sustainability, and the planet we share.']]
+// Topics offered on the Topics page. Every story still carries its own topic
+// label (so Culture, Health, Sports, Environment and Lifestyle stories remain
+// searchable and visible in the general journal), but only these six topics
+// have an index page.
+const TOPIC_CATALOG = [['AI','Automation, models, and what intelligence means next.'],['Business','How companies and economies work, and how they break.'],['Finance','Markets, capital flows, and the decisions that move them.'],['Politics','Power, policy, and the people in between.'],['Science','Discovery, evidence, and the long view.'],['Technology','The tools rewriting our routines.']]
+
+// The only topics a reel may carry (mirrors REEL_TOPICS in the sync).
+const REEL_DEFAULT_TOPIC = 'Technology'
 
 function topicToSlug(name) {
   return encodeURIComponent(String(name).toLowerCase().replace(/\s+/g, '-'))
@@ -147,6 +154,8 @@ function topicToSlug(name) {
 
 // Overlay topics were merged (ARTS -> CULTURE, ECONOMY -> BUSINESS, MARKETS ->
 // FINANCE), so legacy labels and slugs on pre-merge stories map to their successor.
+// ART stays a label but its index page is gone with the other removed topics
+// (see TOPIC_CATALOG), so the slug falls through to the "topic not listed" page.
 const TOPIC_LEGACY = { arts: 'Culture', economy: 'Business', markets: 'Finance' }
 
 function displayTopic(topic) {
@@ -161,7 +170,24 @@ function canonicalTopics(carousel) {
   // the leading category heading (for example, "AI & BUSINESS:").
   const heading = String(carousel?.caption_text || '').split(/\r?\n/, 1)[0]
     .match(/^\s*([A-Z][A-Z0-9 &+'\/-]{2,40})\s*:\s*$/)?.[1] || ''
-  return [...new Set(`${topicText},${heading}`.toLowerCase().replaceAll('/', ',').split(/[,&\s]+/).map((s) => s.trim()).filter(Boolean).map(displayTopic))]
+  const topics = [...new Set(`${topicText},${heading}`.toLowerCase().replaceAll('/', ',').split(/[,&\s]+/).map((s) => s.trim()).filter(Boolean).map(displayTopic))]
+  // Reels only count under the six allowed topics (AI, Politics, Business,
+  // Finance, Technology, Science) — an older reel with any other topic label
+  // is filed under the reel default, matching the server-side sync rule.
+  if (isReelCarousel(carousel)) {
+    const allowed = topics.filter((t) => TOPIC_CATALOG.some(([name]) => name === t))
+    return allowed.length ? [allowed[0]] : [REEL_DEFAULT_TOPIC]
+  }
+  // A carousel still carries ANY topic (even a removed one like Culture) so it
+  // shows its label on the cards and is searchable. Only the six topics in
+  // TOPIC_CATALOG get an index page — see buildTopicsData().
+  return topics
+}
+
+function isReelCarousel(carousel) {
+  if (carousel?.media_type === 'VIDEO') return true
+  const slides = Array.isArray(carousel?.slides) ? carousel.slides : []
+  return slides.length > 0 && slides.every((slide) => isVideoSlide(slide))
 }
 
 function buildTopicsData() {
@@ -705,7 +731,7 @@ function feedCardHTML(carousel) {
   const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
   const firstSlide = source?.url ? { ...(slides[0] || {}), fallback: source.url } : (slides[0] || {})
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}${isVideoSlide(firstSlide) ? '<span class="cover-play-badge" aria-hidden="true">▶</span>' : ''}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
 
@@ -813,6 +839,13 @@ function renderTopicPage(rawSlug) {
   const slug = decodeURIComponent(rawSlug || '')
   // Legacy topic slugs (arts/economy/markets) redirect to the topic that absorbed them.
   const topicName = buildTopicsData().find(({ name }) => topicToSlug(name) === slug)?.name || TOPIC_LEGACY[slug]
+  // Only the catalog topics have an index page. A removed topic (Culture, Health,
+  // Sports, Environment, Lifestyle) or an unknown slug sends the visitor back to
+  // the topic list; its stories still live in the general journal.
+  if (!topicName) {
+    document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#page/topics">← All topics</a><div class="eyebrow">Topic index</div><h1>Topic not<br><em>listed.</em></h1><p class="page-lead">That subject does not have its own index page. Its stories are still in the journal — browse everything on the articles page.</p><div class="actions"><a class="primary" href="#page/articles">Open the journal →</a><a class="secondary" href="#page/topics">All topics</a></div></section>`
+    return
+  }
   const articles = (window.__echoshiftersCarousels || []).filter((carousel) => canonicalTopics(carousel).includes(topicName))
   const count = articles.length
   document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#page/topics">← All topics</a><div class="eyebrow">Topic index</div><h1>${safeText(topicName || slug)}</h1><p class="page-lead">${count ? `${count} ${count === 1 ? 'story' : 'stories'} filed under ${safeText(topicName)}.` : 'No stories filed under this topic yet, check back soon.'}</p>${pageSearchHTML(count ? `Search ${count} ${count === 1 ? 'story' : 'stories'} in ${safeText(topicName)}…` : 'Search stories…')}${feedToggleHTML()}<div id="topic-feed" class="carousel-feed" data-feed="view"></div></section>`

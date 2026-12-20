@@ -21,7 +21,7 @@
 // A missing post is reported in the run result (`failed`,
 // `missing_from_instagram_list`) instead of disappearing quietly.
 
-import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount, MAX_MEDIA_BYTES } from './ig-utils.mjs'
+import { env, store, readIndex, writeIndex, getIgToken, fetchIgMedia, ingestFile, deleteCarouselBlobs, readDeletedMediaIds, addDeletedMediaIds, mediaKey, topicsFromCaption, reelTopicFromCaption, asTimestamp, mediaEntryIsComplete, fetchAccountMediaCount, MAX_MEDIA_BYTES } from './ig-utils.mjs'
 
 // A token rejected by Instagram (expired, invalidated, revoked) is the single
 // most common reason posts stop arriving. Every run reports it explicitly so
@@ -342,6 +342,12 @@ async function ingestMedia(item, token, account) {
   details.permalink ||= item.permalink || ''
   details.media_type ||= item.media_type || 'IMAGE'
   const { topics, tags } = topicsFromCaption(details.caption || '')
+  // Reels are filed by hand and only the six allowed topics count: the caption
+  // decides between them (AI, Politics, Business, Finance, Technology, Science).
+  // Carousels keep the topics taken from their caption heading/hashtags.
+  const isReel = details.media_type === 'VIDEO'
+  const reelTopic = isReel ? reelTopicFromCaption(details.caption || '') : null
+  const finalTopics = isReel ? [reelTopic] : topics
   const media = details.media_type === 'CAROUSEL_ALBUM' && Array.isArray(details.children) && details.children.length ? details.children : [{ media_type: details.media_type, media_url: details.media_url, thumbnail_url: details.thumbnail_url }]
 
   // Download slides in parallel: a carousel album can hold 10 images and
@@ -420,7 +426,7 @@ async function ingestMedia(item, token, account) {
     directory: `/media/${base}`,
     caption: `/media/${base}/caption.txt`,
     caption_text: captionText,
-    topic: topics.join(','),
+    topic: finalTopics.join(','),
     tags,
     timestamp: details.timestamp,
     permalink: details.permalink || '',

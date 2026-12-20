@@ -72,6 +72,32 @@ export default async (req) => {
     })
   }
 
+  // Admin capability: ?retopic_reels=1 rewrites the topic of every reel in the
+  // mirror to one of the six allowed reel topics (AI, Politics, Business,
+  // Finance, Technology, Science). A reel that already carries one of them keeps
+  // it; any other label (Environment, Culture, Science+Environment, empty) is
+  // derived from its caption. Carousels are not touched.
+  if (url.searchParams.get('retopic_reels') === '1') {
+    const existing = await readIndex()
+    const [{ reelTopicFromCaption, isReelTopicAllowed }] = await Promise.all([import('./_shared/ig-utils.mjs')])
+    const changed = []
+    for (const entry of existing) {
+      const isReel = entry.media_type === 'VIDEO'
+      if (!isReel) continue
+      const current = String(entry.topic || '').split(',').map((s) => s.trim()).filter(Boolean)
+      const keep = current.find((t) => isReelTopicAllowed(t))
+      const next = keep || reelTopicFromCaption(entry.caption_text || '')
+      if ((entry.topic || '') !== next) {
+        changed.push({ id: entry.id, from: entry.topic || '', to: next })
+        entry.topic = next
+      }
+    }
+    if (changed.length) await writeIndex(existing)
+    return new Response(JSON.stringify({ reels: existing.filter((e) => e.media_type === 'VIDEO').length, changed }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })
+  }
+
   // Admin capability: ?prune_ids=<id1,id2> tombstones specific media ids and
   // removes their mirror entries/blobs. For posts that predate the mirror or
   // that must come down without deleting them on Instagram.
