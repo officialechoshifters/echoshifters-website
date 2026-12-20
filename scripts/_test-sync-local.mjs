@@ -65,6 +65,7 @@ const details = {
 }
 let listing = posts
 let tokenValid = true
+let hiddenFromApi = new Set()
 const BINARY = new Uint8Array(1024)
 globalThis.fetch = async (url) => {
   const u = new URL(String(url))
@@ -81,8 +82,13 @@ globalThis.fetch = async (url) => {
   if (u.pathname === '/acct/media') return json({ data: listing.map((p) => ({ ...p, permalink: `https://instagram.com/p/${p.id}` })) })
   const id = u.pathname.slice(1)
   if (u.pathname.endsWith('/children')) return json({ data: details[id]?.children || [] })
+  // Simulated rate limit: a non-deletion error for the per-post check.
+  if (globalThis.__rateLimit?.() && u.pathname === '/rl-post') return json({ error: { code: 17, message: 'User request limit reached' } }, 400)
   const d = details[id]
-  if (!d) return json({ error: { message: 'not found' } }, 400)
+  // A post removed on Instagram answers "does not exist" (code 100) even when
+  // it is still in the listing (list lag).
+  if (hiddenFromApi.has(id)) return json({ error: { code: 100, message: 'Unsupported get request. Object does not exist' } }, 400)
+  if (!d) return json({ error: { code: 100, message: `Unsupported get request. Object with ID '${id}' does not exist` } }, 400)
   return json({ id, timestamp: posts.find((p) => p.id === id).timestamp, permalink: `https://instagram.com/p/${id}`, ...d })
 }
 process.env.IG_USER_ID = 'acct'
@@ -159,3 +165,51 @@ blobs.delete('echoshifter-carousels/config/ig-token')
 result = await runSync({ maxMs: 5000 })
 check('expired token reported with hint', result.ok === false && /access token/i.test(result.body.hint || ''), JSON.stringify(result.body).slice(0, 160))
 process.env.IG_ACCESS_TOKEN = 'good'
+
+// 6. A post deleted on Instagram is removed from the mirror (and tombstoned).
+// It is still in the listing here (list lag) — the per-post check catches it.
+// The post must be older than the freshness window (6 h), because a brand-new
+// post missing from IG is treated as delivery lag, not a deletion. Stamps are
+// cleared to simulate ten minutes passing between syncs.
+blobs.delete('echoshifters-carousels/config/deleted-media-ids')
+const oldTimestamp = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+{ const current = await readIndex(); const idx2 = current.findIndex((e) => e.id === 'new-reel'); current[idx2] = { ...current[idx2], timestamp: oldTimestamp, verified_at: undefined }; await writeIndex(current) }
+posts.find((p) => p.id === 'new-reel').timestamp = oldTimestamp
+hiddenFromApi = new Set(['new-reel'])
+result = await runSync({ maxMs: 5000 })
+index = await readIndex()
+check('deleted post removed from the mirror', !index.some((e) => e.id === 'new-reel'), `pruned=${JSON.stringify(result.body.pruned)}`)
+check('deleted post tombstoned', (await (await import('./_test-ig-utils.mjs')).readDeletedMediaIds()).some((t) => t.id === 'new-reel'))
+check('deleted post counted in pruned', result.body.pruned.includes('new-reel'))
+check('deleted post not re-imported from the listing', !(await readIndex()).some((e) => e.id === 'new-reel'))
+const remaining = await readIndex()
+check('other posts untouched', remaining.length === 3, `remaining=${remaining.length}`)
+
+// 7. Per-post verification only re-checks entries whose stamp is old.
+result = await runSync({ maxMs: 5000 })
+check('freshly verified entries are not re-checked', result.body.verified === 0, `verified=${result.body.verified}`)
+
+// 8. A brand-new post (inside the freshness window) that IG's per-post check
+// already says is gone is kept until it is older than the window.
+for (const e of await readIndex()) delete e.verified_at
+await writeIndex(await readIndex())
+hiddenFromApi = new Set(['new-image'])
+result = await runSync({ maxMs: 5000 })
+index = await readIndex()
+check('fresh post is not removed on a per-post miss', index.some((e) => e.id === 'new-image') && !result.body.pruned.includes('new-image'), `pruned=${JSON.stringify(result.body.pruned)}`)
+// ...but with force (manual sync) it is removed immediately.
+for (const e of await readIndex()) delete e.verified_at
+await writeIndex(await readIndex())
+result = await runSync({ maxMs: 5000, force: true })
+check('forced sync removes it immediately', !(await readIndex()).some((e) => e.id === 'new-image'), `pruned=${JSON.stringify(result.body.pruned)}`)
+
+// 9. A non-deletion error (rate limit) never removes a post.
+hiddenFromApi = new Set()
+blobs.delete('echoshifters-carousels/config/deleted-media-ids')
+{ const current = await readIndex(); const idx3 = current.findIndex((e) => e.id === 'new-carousel'); current[idx3] = { ...current[idx3], verified_at: undefined, timestamp: oldTimestamp }; await writeIndex(current) }
+posts.find((p) => p.id === 'new-carousel').timestamp = oldTimestamp
+// 9a. Rate-limit (code 17) on the per-post check keeps the post.
+globalThis.__rateLimit = () => true
+result = await runSync({ maxMs: 5000 })
+check('post kept when the check was rate-limited', (await readIndex()).some((e) => e.id === 'new-carousel'), JSON.stringify(result.body.pruned))
+globalThis.__rateLimit = null

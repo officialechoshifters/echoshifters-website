@@ -114,6 +114,13 @@ for (let i = 0; i < 80; i++) {
 console.log('harness loaded:', qaType === 'object')
 await new Promise((r) => setTimeout(r, 1500))
 
+const articles = await send('Runtime.evaluate', { expression: 'window.__qa.articles()', awaitPromise: true, returnByValue: true })
+console.log('ARTICLES:', JSON.stringify(articles.result?.result?.value ?? articles, null, 2))
+if (articles.exceptionDetails) console.log('ARTICLES EXCEPTION:', JSON.stringify(articles.exceptionDetails).slice(0, 600))
+
+const storyQa = await send('Runtime.evaluate', { expression: 'window.__qa.story()', awaitPromise: true, returnByValue: true })
+console.log('STORY_QA:', JSON.stringify(storyQa.result?.result?.value ?? storyQa, null, 2))
+
 const story = await send('Runtime.evaluate', { expression: 'window.__qa.run()', awaitPromise: true, returnByValue: true })
 console.log('STORY:', JSON.stringify(story.result?.result?.value ?? story, null, 2))
 if (story.exceptionDetails) console.log('STORY EXCEPTION:', JSON.stringify(story.exceptionDetails).slice(0, 600))

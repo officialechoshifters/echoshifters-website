@@ -28,12 +28,14 @@ const imagePost = {
   ],
   tags: [],
 }
+// A second reel so the "only one plays at a time" rule can be checked.
+const reel2 = { ...reel, id: '18157205521541900', caption_text: 'AUTOMATION & AI:\nSecond reel', slides: [{ ...reel.slides[0], file: '/media/carousels/article_IG_18157205521541900/slide_1.mp4' }] }
 const realFetch = window.fetch.bind(window)
 window.__qaVideoBytes = null
 const json = (body) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
 window.fetch = async (input, init) => {
   const url = String(input)
-  if (url.includes('/content/media/index.json') || url.includes('/content/carousels/index.json')) return json({ carousels: [reel, imagePost] })
+  if (url.includes('/content/media/index.json') || url.includes('/content/carousels/index.json')) return json({ carousels: [reel, reel2, imagePost] })
   if (url.includes('/content/slides/')) return json({ slides: [] })
   if (url.includes('/content/caption/')) return new Response('Caption text', { headers: { 'content-type': 'text/plain' } })
   if (url.endsWith('.mp4')) return new Response('', { status: 204 })
@@ -52,6 +54,48 @@ window.addEventListener('error', (e) => window.__qaErrors.push(String(e.message)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
 window.__qa = {
+  async articles() {
+    // Open the articles page and check that no video starts on its own.
+    location.hash = '#page/articles'
+    await wait(2500)
+    const covers = [...document.querySelectorAll('.article-cover')]
+    const videos = covers.map((c) => c.querySelector('video')).filter(Boolean)
+    const initial = {
+      cards: covers.length,
+      videos: videos.length,
+      allPaused: videos.every((v) => v.paused),
+      playButtons: covers.filter((c) => c.querySelector('.cover-play-badge')).length,
+      playLabels: covers.map((c) => c.querySelector('.reel-play')?.getAttribute('aria-label')).filter(Boolean),
+    }
+    // Play the first reel: only that one should play.
+    covers[0].querySelector('.reel-play')?.click()
+    await wait(600)
+    const afterFirst = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')) }
+    // Play the second reel: the first must pause.
+    covers[1].querySelector('.reel-play')?.click()
+    await wait(600)
+    const afterSecond = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')), stillOnFeed: location.hash.startsWith('#page/articles') }
+    // Pause the second via its button.
+    covers[1].querySelector('.reel-play')?.click()
+    await wait(400)
+    const afterPause = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')) }
+    return { initial, afterFirst, afterSecond, afterPause }
+  },
+  async story() {
+    location.hash = '#article/18157205521541899'
+    await wait(3500)
+    const video = document.querySelector('.reel-player video')
+    const button = document.querySelector('.reel-player .reel-play')
+    const initial = { paused: video?.paused, label: button?.getAttribute('aria-label'), muted: video?.muted }
+    button?.click()
+    await wait(800)
+    const playing = { paused: video?.paused, label: button?.getAttribute('aria-label'), muted: video?.muted }
+    button?.click()
+    await wait(300)
+    const stopped = { paused: video?.paused, label: button?.getAttribute('aria-label') }
+    window.scrollTo(0, 0)
+    return { initial, playing, stopped }
+  },
   async run() {
     location.hash = '#page/articles'
     await wait(2000)

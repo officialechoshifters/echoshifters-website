@@ -175,6 +175,21 @@ export async function runSync(options = {}) {
   // hide it until the next full sync and record a tombstone.
   const FRESH_MS = 6 * 60 * 60 * 1000
   const pruned = []
+  let verifiedCount = 0
+  const pruneEntry = async (entry) => {
+    try {
+      await deleteCarouselBlobs(entry)
+    } catch {
+      /* index removal still happens; an orphaned blob is harmless */
+    }
+    const at = existing.indexOf(entry)
+    if (at >= 0) existing.splice(at, 1)
+    pruned.push(entry.id)
+    // Checkpoint after each prune: a timeout mid-cleanup keeps everything
+    // already pruned, and the next run continues from there.
+    await writeIndex(existing)
+    await addDeletedMediaIds([entry.id], 'deleted on Instagram')
+  }
   if (listIsComplete) {
     const currentIds = new Set(items.map((item) => String(item.id)))
     for (let i = 0; i < existing.length; i++) {
@@ -184,19 +199,53 @@ export async function runSync(options = {}) {
       const postedAt = asTimestamp(entry.timestamp)
       const isFresh = postedAt > 0 && Date.now() - postedAt < FRESH_MS
       if (isFresh && !force) continue
-      try {
-        await deleteCarouselBlobs(entry)
-      } catch {
-        /* index removal still happens; an orphaned blob is harmless */
-      }
-      existing.splice(i, 1)
+      await pruneEntry(entry)
       i--
-      pruned.push(entry.id)
-      // Checkpoint after each prune: a timeout mid-cleanup keeps everything
-      // already pruned, and the next run continues from there.
-      await writeIndex(existing)
-      await addDeletedMediaIds([entry.id])
     }
+  }
+
+  // Deletion check: the media list is the site's only source of truth, and it
+  // can briefly lag behind Instagram (a just-deleted post stays listed for a
+  // while). So when the time budget allows, ask Instagram directly about the
+  // oldest entries that still look present — a deleted post answers "does not
+  // exist". This is what catches a deletion the list still shows, and it also
+  // keeps the check cheap: posts verified on the previous run are not re-asked
+  // until their stamp is old (see VERIFY_EVERY_MS below).
+  const VERIFY_EVERY_MS = 10 * 60 * 1000
+  if (listIsComplete && Date.now() - startedAt < maxMs - 1500) {
+    const oldestFirst = existing
+      .filter((entry) => (force ? true : !entry.verified_at || Date.now() - Date.parse(entry.verified_at) > VERIFY_EVERY_MS))
+      .sort((a, b) => asTimestamp(a.timestamp) - asTimestamp(b.timestamp))
+    let verified = 0
+    let touched = false
+    for (const entry of oldestFirst) {
+      if (Date.now() - startedAt > maxMs - 500) break
+      let gone = false
+      try {
+        await fetchIgMedia(entry.id, token)
+      } catch (error) {
+        // "Does not exist" (code 100 / 803 / message with "does not exist" /
+        // "not found") is a deletion; anything else (rate limit, network) is
+        // retried on a later run and never treated as a deletion.
+        const text = String((error && error.message) || error)
+        const isGone = /"code":\s*(100|803)\b/.test(text) || /does not exist|not found|unsupported get request/i.test(text)
+        if (isGone) gone = true
+      }
+      if (gone) {
+        const postedAt = asTimestamp(entry.timestamp)
+        const isFresh = postedAt > 0 && Date.now() - postedAt < FRESH_MS
+        if (!isFresh || force) {
+          await pruneEntry(entry)
+          touched = true
+        }
+      } else {
+        entry.verified_at = new Date().toISOString()
+        verified++
+        touched = true
+      }
+    }
+    if (touched) await writeIndex(existing)
+    verifiedCount = verified
   }
 
   // A video/reel that an earlier run imported as a broken, slide-less entry is
@@ -229,6 +278,7 @@ export async function runSync(options = {}) {
     }
     try {
       const carousel = await ingestMedia(item, token, account)
+      carousel.verified_at = new Date().toISOString()
       if (current) {
         // Re-ingest: replace the incomplete entry in place.
         existing = existing.filter((entry) => String(entry.id) !== itemId)
@@ -263,6 +313,8 @@ export async function runSync(options = {}) {
       failed,
       // Posts a tombstone is hiding although they are not provably deleted.
       refused_tombstones: [...new Set([...refused, ...staleTombstones])],
+      // Entries re-checked against Instagram this run (deleted ones pruned).
+      verified: verifiedCount,
       media_scanned: allItems.length,
       instagram_media_count: mediaCount,
       missing_from_instagram_list: missingFromList,

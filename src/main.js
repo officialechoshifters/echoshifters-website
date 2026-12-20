@@ -485,39 +485,45 @@ function articleImage(slide) {
     const fallback = mediaUrl(slide?.fallback || '')
     const poster = /\/media\/.+\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
     const src = fallback && fallback !== file ? fallback : file
-    // Autoplay with sound is only allowed after the visitor has interacted with
-    // the page. The element starts unmuted and asks for playback; when the
-    // browser refuses, `autoplayReel` retries muted so the reel never sits
-    // frozen. The sound button always overrides it.
-    return `<video src="${safeText(src)}"${poster} autoplay loop playsinline preload="metadata" data-reel="1"></video>`
+    // Videos never autoplay: the journal is a reading page, and a grid of reels
+    // starting at once is noise. A poster and a play button invite the visitor
+    // to start one — the player makes sure only that one plays at a time.
+    return `<video src="${safeText(src)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
   }
   return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
 }
 
-// Starts every reel: sound on if the browser allows it, muted otherwise.
+// Only one reel plays at a time: starting one pauses every other player on the
+// page, so the journal never becomes a wall of simultaneous videos.
+function pauseOtherReels(except) {
+  document.querySelectorAll('video[data-reel]').forEach((video) => {
+    if (video !== except && !video.paused) video.pause()
+  })
+}
+
+// Wires one reel: starts paused, plays only when the visitor asks, and pauses
+// when scrolled out of view (and never lets the card's link swallow the click).
 function autoplayReel(root = document) {
   for (const video of root.querySelectorAll('video[data-reel]')) {
-    if (video.dataset.autoplayStarted === '1') continue
-    video.dataset.autoplayStarted = '1'
-    video.muted = false
-    video.play().catch(() => {
-      // Blocked until the visitor interacts: play silently and let the sound
-      // button (a gesture) switch audio back on.
-      video.muted = true
-      video.play().catch(() => {})
-      const muteBtn = video.closest('.reel-player, .article-cover')?.querySelector('.reel-mute')
-      if (muteBtn) {
-        muteBtn.classList.add('is-muted-auto')
-        muteBtn.setAttribute('aria-label', 'Turn sound on')
-      }
-    })
+    if (video.dataset.reelWired === '1') continue
+    video.dataset.reelWired = '1'
+    video.addEventListener('play', () => pauseOtherReels(video))
+    // Remember where the visitor was reading if they scroll away mid-reel.
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting && !video.paused) video.pause()
+        }
+      }, { threshold: 0.25 })
+      observer.observe(video)
+    }
   }
 }
 
 // YouTube-style control bar under every reel: play/pause, a draggable seek
 // bar with buffered track, elapsed/duration, and a sound toggle.
 function reelControlsHTML() {
-  return `<div class="reel-controls"><button type="button" class="reel-play" aria-label="Pause">❚❚</button><div class="reel-scrub" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="reel-buffer"></span><span class="reel-progress"></span><span class="reel-knob"></span></div><span class="reel-time">0:00 / 0:00</span><button type="button" class="reel-mute" aria-label="Turn sound on">🔇</button></div>`
+  return `<div class="reel-controls"><button type="button" class="reel-play" aria-label="Play">▶</button><div class="reel-scrub" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><span class="reel-buffer"></span><span class="reel-progress"></span><span class="reel-knob"></span></div><span class="reel-time">0:00 / 0:00</span><button type="button" class="reel-mute" aria-label="Turn sound on">🔇</button></div>`
 }
 
 function formatTime(seconds) {
@@ -560,20 +566,29 @@ function bindReelPlayer(container) {
 
   playBtn.addEventListener('click', (event) => {
     event.preventDefault()
+    event.stopPropagation()
     if (video.paused) {
-      // Pressing play is a gesture: allow sound with it.
+      // Starting a reel is a gesture: give it sound, and stop the others.
+      pauseOtherReels(video)
       video.muted = false
       video.play().catch(() => {})
     } else {
       video.pause()
     }
   })
+  // Clicking the video itself toggles play/pause, like a video player.
+  video.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (video.paused) { pauseOtherReels(video); video.play().catch(() => {}) } else video.pause()
+  })
 
   muteBtn.addEventListener('click', (event) => {
     event.preventDefault()
+    event.stopPropagation()
     video.muted = !video.muted
     if (!video.muted && video.volume === 0) video.volume = 1
-    // Unmuting is a user gesture, so autoplay-with-sound is allowed from here.
+    // Unmuting is a user gesture, so playback-with-sound is allowed from here.
     if (!video.muted && video.paused) video.play().catch(() => {})
     paint()
   })
@@ -690,7 +705,7 @@ function feedCardHTML(carousel) {
   const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
   const firstSlide = source?.url ? { ...(slides[0] || {}), fallback: source.url } : (slides[0] || {})
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}${isVideoSlide(firstSlide) ? '<span class="cover-play-badge" aria-hidden="true">▶</span>' : ''}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
 
