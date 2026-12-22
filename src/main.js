@@ -506,15 +506,25 @@ function articleImage(slide) {
   const file = mediaUrl(slide?.file)
   if (!file) return ''
   if (isVideoSlide(slide)) {
-    // The stored file is the poster when the reel's video was too large to copy;
-    // `fallback` is then Instagram's own link, which the video element uses.
+    // A reel has two possible sources: the Instagram video link (`fallback`, from
+    // the sync's video_sources) and the file copied into /media/ when it was small
+    // enough (the .mp4) or its poster (the .jpg). Instagram links expire after a
+    // few days, so the copied file is the reliable one; the link is only used for
+    // reels whose video was too large to copy, or as a fallback when a copy fails.
     const fallback = mediaUrl(slide?.fallback || '')
-    const poster = /\/media\/.+\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
-    const src = fallback && fallback !== file ? fallback : file
-    // Videos never autoplay: the journal is a reading page, and a grid of reels
-    // starting at once is noise. A poster and a play button invite the visitor
-    // to start one — the player makes sure only that one plays at a time.
-    return `<video src="${safeText(src)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
+    const poster = /\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
+    const copied = /\.mp4$/i.test(file)
+    const link = fallback && fallback !== file ? fallback : copied ? '' : fallback
+    if (copied && link) {
+      // Both exist: play the copy, fall back to the live link only if it fails.
+      return `<video src="${safeText(file)}"${poster} loop playsinline preload="metadata" data-reel="1" data-fallback="${safeText(link)}"></video>`
+    }
+    if (link) {
+      // No copy: play Instagram's link directly. The poster shows while it loads
+      // and stays on screen if the link has expired (the sync refreshes it).
+      return `<video src="${safeText(link)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
+    }
+    return `<video src="${safeText(file)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
   }
   return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
 }
@@ -602,12 +612,9 @@ function bindReelPlayer(container) {
       video.pause()
     }
   })
-  // Clicking the video itself toggles play/pause, like a video player.
-  video.addEventListener('click', (event) => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (video.paused) { pauseOtherReels(video); video.play().catch(() => {}) } else video.pause()
-  })
+  // Clicking the video does NOT toggle playback: it opens the story page, like
+  // every other post. Only the control bar underneath plays/pauses the reel.
+  // (The card click handler in bindFeed handles opening the story.)
 
   muteBtn.addEventListener('click', (event) => {
     event.preventDefault()
@@ -644,11 +651,19 @@ function bindReelPlayer(container) {
     if (event.key === 'ArrowLeft') { video.currentTime = Math.max(0, video.currentTime - step); event.preventDefault() }
   })
 
+  // If a copied .mp4 fails to load, switch to the Instagram link once. This
+  // keeps a reel playable even if its local copy is unreadable.
+  video.addEventListener('error', () => {
+    const fb = video.dataset.fallback
+    if (fb && video.src !== fb && !video.dataset.usedFallback) {
+      video.dataset.usedFallback = '1'
+      video.src = fb
+      video.load()
+    }
+  })
   for (const name of ['timeupdate', 'progress', 'loadedmetadata', 'durationchange', 'play', 'pause', 'volumechange', 'seeked']) {
     video.addEventListener(name, paint)
   }
-  // Double-click jumps back 10 seconds, like most video players.
-  video.addEventListener('dblclick', () => { video.currentTime = Math.max(0, video.currentTime - 10) })
   paint()
 }
 
@@ -1119,6 +1134,11 @@ searchResults?.addEventListener('click', (e) => {
   closeSearch()
   trackEvent('search_result_open', { query: searchInput.value, article_id: link.getAttribute('href')?.slice(9) || '' })
 })
+// Poll the live index so new Instagram posts appear without a manual refresh.
+// It never re-renders the feed for changes the reader did not ask for: the grid
+// stays exactly as it is (no black flash, no scroll jump, no video restarted).
+// New posts show up on the next visit; if the reader is on a feed page and a
+// genuinely new post appears, a small "new stories" toast offers the refresh.
 async function pollInstagramFeed() {
   try {
     const hash = location.hash || '#home'
@@ -1128,14 +1148,32 @@ async function pollInstagramFeed() {
     const carousels = data.carousels
     if (!carousels.length) return
     const ids = new Set(carousels.map((c) => c.id))
-    const unchanged = ids.size === __echoshiftersIgIds.size && [...ids].every((id) => __echoshiftersIgIds.has(id))
+    // Only a genuinely new post is news; removals are picked up on the next load.
+    const hasNew = [...ids].some((id) => !__echoshiftersIgIds.has(id))
     __echoshiftersIgIds = ids
-    if (unchanged) return
-    if (!isFeedView) return
-    await loadCarouselFeed()
+    if (!hasNew || !isFeedView) return
+    if (document.visibilityState !== 'visible') return
+    // Never move the page under the reader: ask first.
+    showNewStoriesToast()
   } catch {
     // Swallow transient failures; the next poll retries.
   }
+}
+
+let newStoriesToast = null
+function showNewStoriesToast() {
+  if (newStoriesToast && document.body.contains(newStoriesToast)) return
+  const el = document.createElement('div')
+  el.className = 'new-stories-toast'
+  el.innerHTML = '<button type="button">✦ New stories are in — refresh</button>'
+  el.querySelector('button').addEventListener('click', () => {
+    el.remove()
+    newStoriesToast = null
+    // Refresh the data and re-render without blanking the page.
+    loadCarouselFeed()
+  })
+  document.body.appendChild(el)
+  newStoriesToast = el
 }
 setInterval(pollInstagramFeed, 60_000)
 

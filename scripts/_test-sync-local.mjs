@@ -79,7 +79,7 @@ globalThis.fetch = async (url) => {
   const token = u.searchParams.get('access_token')
   if (token !== 'good') return json({ error: { code: 190, message: 'token invalid' } }, 400)
   if (u.pathname === '/acct') return json({ id: 'acct', media_count: posts.length })
-  if (u.pathname === '/acct/media') return json({ data: listing.map((p) => ({ ...p, permalink: `https://instagram.com/p/${p.id}` })) })
+  if (u.pathname === '/acct/media') return json({ data: listing.map((p) => ({ ...p, media_url: details[p.id]?.media_url, permalink: `https://instagram.com/p/${p.id}` })) })
   const id = u.pathname.slice(1)
   if (u.pathname.endsWith('/children')) return json({ data: details[id]?.children || [] })
   // Simulated rate limit: a non-deletion error for the per-post check.
@@ -158,6 +158,26 @@ check('website feed keeps the post hidden by an old tombstone', feed.carousels.s
 check('website feed drops the post behind a valid tombstone', !feed.carousels.some((c) => c.id === 'new-carousel'))
 check('website feed serves the full mirror', feed.carousels.length === liveIndex.length)
 check('website feed includes the reel', feed.carousels.some((c) => c.id === 'new-reel'))
+
+// 10. An expiring Instagram video link is refreshed on every sync from the
+// listing's media_url (the stored one is replaced; requires no re-ingest).
+{
+  const now = await readIndex()
+  const reelEntry = now.find((e) => e.id === 'new-reel')
+  if (reelEntry) {
+    reelEntry.video_sources = [{ slide: reelEntry.slides[0].id, url: 'https://cdn/expired-old-link.mp4' }]
+    await writeIndex(now)
+    details['new-reel'].media_url = 'https://cdn/fresh-link.mp4'
+    listing = posts.map((p) => ({ ...p }))
+    const before = (await readIndex()).find((e) => e.id === 'new-reel')
+    const beforeSources = JSON.stringify(before?.video_sources)
+    result = await runSync({ maxMs: 5000 })
+    const after = (await readIndex()).find((e) => e.id === 'new-reel')
+    check('expired Instagram link refreshed from the listing', after?.video_sources?.[0]?.url === 'https://cdn/fresh-link.mp4' && result.body.relinked.includes('new-reel'), `before=${beforeSources} after=${JSON.stringify(after?.video_sources)}`)
+  } else {
+    check('reel entry available for relink test', false)
+  }
+}
 
 // 5. Expired token is reported with a hint.
 process.env.IG_ACCESS_TOKEN = 'bad'

@@ -255,6 +255,7 @@ export async function runSync(options = {}) {
   const added = []
   const refused = []
   const failed = []
+  const relinked = []
 
   for (const item of items) {
     const itemId = String(item.id)
@@ -269,7 +270,20 @@ export async function runSync(options = {}) {
       refused.push(itemId)
     }
     const current = existing.find((entry) => String(entry.id) === itemId)
-    if (current && mediaEntryIsComplete(current)) continue
+    if (current && mediaEntryIsComplete(current)) {
+      // Instagram hands out video links that EXPIRED after a few days. The
+      // listing carries the current link for every media item, so refresh the
+      // stored one on each run — a reel that could not be copied plays from
+      // this link, and a copied one needs it as a fallback.
+      if (String(item.media_type).toUpperCase() === 'VIDEO' && item.media_url) {
+        const slide = (current.slides || [])[0]
+        if (slide && slide.kind === 'video' && current.video_sources?.[0]?.url !== item.media_url) {
+          current.video_sources = [{ slide: slide.id, url: item.media_url }]
+          relinked.push(itemId)
+        }
+      }
+      continue
+    }
     // Time budget is only checked between items: an ingest already in flight
     // either finishes (and is checkpointed) or the function is killed by
     // Netlify — either way, previously ingested posts are already saved.
@@ -299,6 +313,7 @@ export async function runSync(options = {}) {
   // Instagram's media list is the only source we have. When the account holds
   // more media than the list exposes (for example a hand-made reel the API
   // does not return), say so instead of pretending everything was imported.
+  if (relinked.length) await writeIndex(existing)
   const mediaCount = await fetchAccountMediaCount(userId, token)
   const missingFromList = mediaCount !== null && listIsComplete && mediaCount > allItems.length ? mediaCount - allItems.length : 0
 
@@ -309,6 +324,8 @@ export async function runSync(options = {}) {
       synced: added.length,
       total: existing.length,
       added,
+      // Reels whose Instagram video link was refreshed this run.
+      relinked,
       pruned,
       failed,
       // Posts a tombstone is hiding although they are not provably deleted.

@@ -70,19 +70,36 @@ window.__qa = {
       playButtons: covers.filter((c) => c.querySelector('.reel-play')).length,
       playLabels: covers.map((c) => c.querySelector('.reel-play')?.getAttribute('aria-label')).filter(Boolean),
     }
+    // Click the video itself: must open the story page, not toggle playback.
+    const firstVideo = covers[0].querySelector('video')
+    const beforeHash = location.hash
+    covers[0].querySelector('.cover-slide video')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    await new Promise((r) => setTimeout(r, 400))
+    const clickOnVideoOpenedStory = location.hash.startsWith('#article/')
+    // Navigate back to the feed to check the rest of the behaviour.
+    location.hash = '#page/articles'
+    await new Promise((r) => setTimeout(r, 1200))
+    const covers2 = [...document.querySelectorAll('.article-cover')]
+    const videos2 = covers2.map((c) => c.querySelector('video')).filter(Boolean)
     // Play the first reel: only that one should play.
-    covers[0].querySelector('.reel-play')?.click()
-    await wait(600)
-    const afterFirst = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')) }
+    covers2[0].querySelector('.reel-play')?.click()
+    await new Promise((r) => setTimeout(r, 600))
+    const afterFirst = { states: videos2.map((v) => (v.paused ? 'paused' : 'playing')) }
     // Play the second reel: the first must pause.
-    covers[1].querySelector('.reel-play')?.click()
-    await wait(600)
-    const afterSecond = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')), stillOnFeed: location.hash.startsWith('#page/articles') }
+    covers2[1].querySelector('.reel-play')?.click()
+    await new Promise((r) => setTimeout(r, 600))
+    const afterSecond = { states: videos2.map((v) => (v.paused ? 'paused' : 'playing')), stillOnFeed: location.hash.startsWith('#page/articles') }
     // Pause the second via its button.
-    covers[1].querySelector('.reel-play')?.click()
-    await wait(400)
-    const afterPause = { states: videos.map((v) => (v.paused ? 'paused' : 'playing')) }
-    return { initial, afterFirst, afterSecond, afterPause }
+    covers2[1].querySelector('.reel-play')?.click()
+    await new Promise((r) => setTimeout(r, 400))
+    const afterPause = { states: videos2.map((v) => (v.paused ? 'paused' : 'playing')) }
+    // Double-click must not seek the video or navigate.
+    const v2 = videos2[0]
+    const tBefore = v2?.currentTime || 0
+    v2?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    await new Promise((r) => setTimeout(r, 300))
+    const dblclick = { stayed: location.hash.startsWith('#page/articles'), timeUnchanged: Math.abs((v2?.currentTime || 0) - tBefore) < 1.5 }
+    return { initial, clickOnVideoOpenedStory, afterFirst, afterSecond, afterPause, dblclick }
   },
   async topics() {
     location.hash = '#page/topics'
