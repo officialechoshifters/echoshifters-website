@@ -37,6 +37,27 @@ function normalizeRecord(record) {
   }
 }
 
+async function readLockSummary() {
+  try {
+    const listed = await youtubeStore().list({ prefix: 'youtube/locks/' })
+    const keys = (listed?.blobs || []).map((blob) => blob.key).filter(Boolean)
+    const now = Date.now()
+    let active = 0
+    let expired = 0
+    const samples = []
+    for (const key of keys) {
+      const lock = await youtubeStore().get(key, { type: 'json' }).catch(() => null)
+      const until = Number(lock?.locked_until) || 0
+      if (until > now) active++
+      else expired++
+      if (samples.length < 3) samples.push({ key, until, active: until > now })
+    }
+    return { total: keys.length, active, expired, samples }
+  } catch (error) {
+    return { error: String(error?.message || error) }
+  }
+}
+
 async function triggerPublishingWorker(request) {
   const base = new URL(request.url).origin || 'https://echoshifters.com'
   const secret = env('IG_SYNC_TOKEN') || ''
@@ -71,6 +92,7 @@ export default async (request) => {
       connection: publicConnectionStatus(connection),
       publishing_enabled: settings.autoPublish === true,
       worker_last_run: worker || null,
+      locks: await readLockSummary(),
       summary: youtubeRecordsSummary(records),
       records: publicRecords,
       uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
