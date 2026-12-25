@@ -566,3 +566,24 @@ export async function clearStaleYouTubeLocks({ includeActive = false } = {}) {
   }
   return { total: keys.length, removed }
 }
+
+// Re-queue failed records that never produced a YouTube video ID. Used by an
+// authenticated admin action after a code/config fix so the retry limit does
+// not strand a Reel forever.
+export async function resetFailedYouTubeRecords() {
+  const records = await readYouTubeRecords()
+  let reset = 0
+  for (const record of records) {
+    if (record.status !== 'failed' || record.youtube_video_id) continue
+    await writeRecord({
+      ...record,
+      status: 'queued',
+      retry_count: 0,
+      next_retry_at: '',
+      permanent_failure: false,
+      last_error: '',
+    })
+    reset++
+  }
+  return reset
+}

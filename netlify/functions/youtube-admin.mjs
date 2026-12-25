@@ -11,6 +11,7 @@ import {
   publicYouTubeRecord,
   readYouTubeRecords,
   readYouTubeSettings,
+  resetFailedYouTubeRecords,
   retryYouTubeUpload,
   saveYouTubeSettings,
   youtubeRecordsSummary,
@@ -127,6 +128,15 @@ export default async (request) => {
     const result = await retryYouTubeUpload(mediaId)
     if (result.ok) return json({ ok: true, record: normalizeRecord(result.record) })
     return json({ ok: false, error: result.error || 'Retry failed.', record: result.record ? normalizeRecord(result.record) : null }, result.status || 502)
+  }
+
+  if (action === 'reset-failed') {
+    // Re-queue every failed record that has no YouTube video ID (e.g. after a
+    // code fix), clearing retry limits, then kick the background worker.
+    const reset = await resetFailedYouTubeRecords().catch(() => 0)
+    const locks = await clearStaleYouTubeLocks({ includeActive: true }).catch(() => null)
+    const triggered = await triggerPublishingWorker(request)
+    return json({ ok: true, reset, locks, triggered })
   }
 
   if (action === 'publish-now') {

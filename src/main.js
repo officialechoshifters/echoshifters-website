@@ -1524,7 +1524,7 @@ function youtubeAdminHTML(payload) {
         <div class="eyebrow">Automatic publishing</div>
         <h2>${publishing ? 'Enabled' : 'Disabled'}</h2>
         <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded privately.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>
-        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}<button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button></div>
+        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}<button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button>${failed.length ? '<button class="secondary youtube-admin-reset-failed" type="button">Reset failed & retry</button>' : ''}</div>
         ${payload.worker_last_run ? `<p class="youtube-admin-note">Last worker run: ${safeText(payload.worker_last_run.stage || '')} at ${safeText(payload.worker_last_run.at || '')}${payload.worker_last_run.error ? ` — ${safeText(payload.worker_last_run.error)}` : ''}${typeof payload.worker_last_run.processed === 'number' ? ` · processed ${payload.worker_last_run.processed}, failed ${payload.worker_last_run.failed}, remaining ${payload.worker_last_run.remaining}` : ''}</p>` : ''}
       </section>
     </div>
@@ -1562,6 +1562,27 @@ function bindYouTubeAdmin() {
       showToast(String(error?.message || error))
       button.disabled = false
       button.textContent = 'Publish queued now'
+    }
+  })
+  document.querySelector('.youtube-admin-reset-failed')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    button.textContent = 'Resetting…'
+    try {
+      const response = await fetch('/.netlify/functions/youtube-admin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ action: 'reset-failed' }),
+      })
+      if (!response.ok) throw new Error('Could not reset failed uploads.')
+      const result = await response.json().catch(() => ({}))
+      showToast(`Re-queued ${result.reset ?? 0} failed upload(s); worker started.`)
+      await renderYouTubeAdminPage()
+    } catch (error) {
+      showToast(String(error?.message || error))
+      button.disabled = false
+      button.textContent = 'Reset failed & retry'
     }
   })
   document.querySelector('.youtube-admin-clear-locks')?.addEventListener('click', async (event) => {

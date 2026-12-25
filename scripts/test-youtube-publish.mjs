@@ -246,6 +246,17 @@ try {
   const staleRun = await publish.processYouTubeQueue({ force: true, maxMs: 5000 })
   const staleRecord = await store.get('youtube/records/ig-reel-stale', { type: 'json' })
   check('queue resumes after stale lock is cleared', staleRun.processed.length === 1 && staleRecord.status === 'uploaded' && staleRecord.youtube_video_id === 'yt-test-stale')
+
+  // A failed record can be reset to queued for retry after a fix.
+  resetStore()
+  const resetReel = { ...reel, id: 'ig-reel-reset', media_url: 'https://cdn.test/reel-reset.mp4', caption: 'A failed record can be reset. Done.' }
+  mediaByUrl.set('https://cdn.test/reel-reset.mp4', { bytes: new Uint8Array([5, 5, 5]) })
+  mediaByUrl.set('graph:ig-reel-reset', resetReel)
+  await publish.queueReelsFromItems([resetReel])
+  await store.setJSON('youtube/records/ig-reel-reset', { ...(await store.get('youtube/records/ig-reel-reset', { type: 'json' })), status: 'failed', retry_count: 5, last_error: 'old error', youtube_video_id: '' })
+  const resetCount = await publish.resetFailedYouTubeRecords()
+  const resetRecord = await store.get('youtube/records/ig-reel-reset', { type: 'json' })
+  check('failed record can be reset to queued', resetCount === 1 && resetRecord.status === 'queued' && resetRecord.retry_count === 0 && resetRecord.last_error === '')
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null
