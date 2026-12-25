@@ -53,7 +53,9 @@ export async function runSync(options = {}) {
   let after = ''
   for (;;) {
     const params = new URLSearchParams({
-      fields: 'id,caption,media_type,media_url,timestamp,permalink',
+      // media_product_type lets the YouTube publisher distinguish Reels from
+      // ordinary VIDEO media without changing the existing mirror shape.
+      fields: 'id,caption,media_type,media_product_type,media_url,timestamp,permalink',
       limit: String(PAGE_SIZE),
       access_token: token,
     })
@@ -327,30 +329,51 @@ export async function runSync(options = {}) {
   const mediaCount = await fetchAccountMediaCount(userId, token)
   const missingFromList = mediaCount !== null && listIsComplete && mediaCount > allItems.length ? mediaCount - allItems.length : 0
 
-  return {
-    ok: true,
-    status: 200,
-    body: {
-      synced: added.length,
-      total: existing.length,
-      added,
-      ingested: ingestedCount,
-      upgraded,
-      // Reels whose Instagram video link was refreshed this run.
-      relinked,
-      pruned,
-      failed,
-      // Posts a tombstone is hiding although they are not provably deleted.
-      refused_tombstones: [...new Set([...refused, ...staleTombstones])],
-      // Entries re-checked against Instagram this run (deleted ones pruned).
-      verified: verifiedCount,
-      media_scanned: allItems.length,
-      instagram_media_count: mediaCount,
-      missing_from_instagram_list: missingFromList,
-      ...(missingFromList ? { warning: 'Instagram lists fewer media than the account reports; some posts (often hand-made reels) are not exposed by the API.' } : {}),
-      ...(failed.some((f) => /access token/i.test(f.error)) ? { hint: tokenProblem({ error: { code: 190 } }) } : {}),
-    },
+  const responseBody = {
+    synced: added.length,
+    total: existing.length,
+    added,
+    ingested: ingestedCount,
+    upgraded,
+    // Reels whose Instagram video link was refreshed this run.
+    relinked,
+    pruned,
+    failed,
+    // Posts a tombstone is hiding although they are not provably deleted.
+    refused_tombstones: [...new Set([...refused, ...staleTombstones])],
+    // Entries re-checked against Instagram this run (deleted ones pruned).
+    verified: verifiedCount,
+    media_scanned: allItems.length,
+    instagram_media_count: mediaCount,
+    missing_from_instagram_list: missingFromList,
+    ...(missingFromList ? { warning: 'Instagram lists fewer media than the account reports; some posts (often hand-made reels) are not exposed by the API.' } : {}),
+    ...(failed.some((f) => /access token/i.test(f.error)) ? { hint: tokenProblem({ error: { code: 190 } }) } : {}),
   }
+
+  // Reuse this exact in-memory Instagram listing for YouTube queueing. This
+  // avoids a second Instagram API pass, and YouTube failures never affect the
+  // Instagram sync result.
+  if (options.youtubePublish !== false) {
+    try {
+      const { runYouTubePublishingPass } = await import('./youtube-publish.mjs')
+      const youtube = await runYouTubePublishingPass({
+        items,
+        deletedIds: await readDeletedMediaIds(),
+        maxMs: options.youtubeMaxMs,
+        force: options.youtubeForce === true,
+      })
+      responseBody.youtube = {
+        processed: youtube.processed || [],
+        failed: youtube.failed || [],
+        remaining: youtube.remaining || 0,
+        skipped: youtube.skipped || '',
+      }
+    } catch (error) {
+      responseBody.youtube = { error: String((error && error.message) || error), processed: [], failed: [], remaining: 0 }
+    }
+  }
+
+  return { ok: true, status: 200, body: responseBody }
 }
 
 // Newest first. Entries without a usable timestamp sink to the end so they
