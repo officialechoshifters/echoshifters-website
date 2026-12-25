@@ -33,8 +33,10 @@ const ts = (value) => {
   return Number.isFinite(t) ? t : 0
 }
 
-// Instagram's permalink followed by /media/ resolves to the post's image (or
-// video) even for posts whose old media URLs have expired.
+// Instagram's permalink with /media/ appended serves the post's still image —
+// that works for photo posts, but a reel returns 404 there. Only ever use the
+// permalink for an IMAGE cover; a video needs the mirror's real media URL and
+// poster frame (the sync stores those).
 const permalinkMedia = (permalink) => {
   const clean = String(permalink || '').split('?')[0].replace(/\/+$/, '')
   return clean ? `${clean}/media/` : ''
@@ -47,7 +49,11 @@ function buildArticle(entry) {
   const caption = String(entry.caption_text || '')
   const isReel = String(entry.media_type || '').toUpperCase() === 'VIDEO'
   const topics = isReel ? [reelTopicFromCaption(caption)] : topicsFromCaption(caption).topics
-  const cover = permalinkMedia(entry.permalink) || entry.media_url || entry.thumbnail_url || ''
+  // A reel: the mirror already stores the poster (slides[0].file) and the
+  // live video URL (video_sources). Use those; a permalink 404s for video.
+  const mirrorSlide = Array.isArray(entry.slides) ? entry.slides[0] : null
+  const mirrorVideo = (entry.video_sources || [])[0]?.url || ''
+  const cover = isReel ? (mirrorSlide?.file || '') : (permalinkMedia(entry.permalink) || entry.media_url || entry.thumbnail_url || '')
   return {
     id,
     created_at: entry.timestamp || new Date().toISOString(),
@@ -57,7 +63,7 @@ function buildArticle(entry) {
     topic: topics.join(' & '),
     tags: topicsFromCaption(caption).tags,
     slides: [{ id: 'title_text', kind: isReel ? 'video' : 'image', file: cover, text: emptyCaptionLine(caption).slice(0, 120) }],
-    ...(isReel && cover ? { video_sources: [{ slide: 'title_text', url: cover }] } : {}),
+    ...(isReel && mirrorVideo ? { video_sources: [{ slide: 'title_text', url: mirrorVideo }] } : {}),
     post: { media_id: id, ...(entry.permalink ? { permalink: entry.permalink } : {}) },
   }
 }

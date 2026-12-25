@@ -502,6 +502,14 @@ function bestTitle(carousel) {
   return firstLine || ''
 }
 
+// A post's permalink with /media/ appended serves the still image for photo
+// posts, but a reel returns 404 there — it is never a video source.
+function isPlayableVideoUrl(url) {
+  const u = String(url || '')
+  if (!/^https?:\/\//i.test(u)) return true
+  return !/instagram\.com\/(reel|reels|p|tv)\/[^/]+\/media\/?($|\?)/i.test(u)
+}
+
 function articleImage(slide) {
   const file = mediaUrl(slide?.file)
   if (!file) return ''
@@ -511,7 +519,8 @@ function articleImage(slide) {
     // enough (the .mp4) or its poster (the .jpg). Instagram links expire after a
     // few days, so the copied file is the reliable one; the link is only used for
     // reels whose video was too large to copy, or as a fallback when a copy fails.
-    const fallback = mediaUrl(slide?.fallback || '')
+    const rawFallback = mediaUrl(slide?.fallback || '')
+    const fallback = isPlayableVideoUrl(rawFallback) ? rawFallback : ''
     const poster = /\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
     const copied = /\.mp4$/i.test(file)
     const link = fallback && fallback !== file ? fallback : copied ? '' : fallback
@@ -523,6 +532,11 @@ function articleImage(slide) {
       // No copy: play Instagram's link directly. The poster shows while it loads
       // and stays on screen if the link has expired (the sync refreshes it).
       return `<video src="${safeText(link)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
+    }
+    // No playable source and no copy: show the cover (an image, not a dead
+    // <video> element) so the card still renders instead of an empty player.
+    if (!copied) {
+      return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
     }
     return `<video src="${safeText(file)}"${poster} loop playsinline preload="metadata" data-reel="1"></video>`
   }
