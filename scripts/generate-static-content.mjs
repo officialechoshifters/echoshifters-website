@@ -19,11 +19,15 @@ if (!existsSync(carouselsDir)) {
 
 const index = JSON.parse(readFileSync(join(carouselsDir, 'index.json'), 'utf8'))
 
-// Skip index entries whose article directory no longer exists — a card
+// Skip index entries whose local article directory no longer exists — a card
 // without its images is just a broken render. Keeps deleted articles out
 // even if the posting pipeline's index.json still mentions them.
+// Entries built from Instagram itself (slides are the post's permalink or a
+// media URL, no local folder) are complete without a folder.
 if (Array.isArray(index.carousels)) {
   index.carousels = index.carousels.filter((c) => {
+    const slides = Array.isArray(c.slides) ? c.slides : []
+    if (slides.some((s) => s && /^https?:\/\//i.test(String(s.file || '')))) return true
     const dir = typeof c.directory === 'string' ? c.directory.replace(/^\/carousels\//, '') : null
     return dir && existsSync(join(carouselsDir, dir))
   })

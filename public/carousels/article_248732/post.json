@@ -1,0 +1,17 @@
+{
+  "posted_at": "2026-12-23T21:59:51.942941+00:00",
+  "media_id": "18118205297236596",
+  "permalink": "https://www.instagram.com/p/DhTplRLipqZ/",
+  "username": "echoshifters",
+  "story_media_id": "",
+  "story_permalink": "",
+  "story_error": "",
+  "caption": "AI & FINANCE:\n\nVitalik Buterin's 'Lean Ethereum' strategy aims to overhaul nearly all core protocols over three to four years to counter quantum computing and AI threats, with the Ethereum Foundation entering 'war mode' in December.\n\nThe Foundation urgently addressed BN254 curve vulnerabilities in privacy tools like Tornado Cash, calling it insecure after research revealed 54.6% of ETH holdings rely on exposed public keys vulnerable to AI compromise. This finding aligns with findings that AI could break ECDSA signatures used by Ethereum and Bitcoin in months, not years.\n\nEthereum prioritized post-quantum cryptography over speed, drafting EIP-8288 to bundle signatures into compact proofs. The Foundation shifted focus from quantum to AI risks after research showed AI could threaten cryptography faster than quantum computers.\n\nIn December, the Foundation declared 'war mode,' urging immediate action on BN254 and accelerating the Hegotá upgrade to early 2027. The Foundation warned Tornado Cash users to withdraw, noting ordinary wallets require no action.\n\nEthereum's security-focused approach reflects a broader industry shift toward cryptographic resilience, as major tech firms also pushed for faster post-quantum adoption amid AI-driven vulnerabilities.",
+  "article": {
+    "title": "The Year in Ethereum 2026: A Smaller 'Ship of Theseus' Races Quantum and AI Threats - Decrypt",
+    "source": "Decrypt",
+    "category": "finance",
+    "url": "https://decrypt.co/385622/the-year-in-ethereum-2026-a-smaller-ship-of-theseus-races-quantum-and-ai-threats",
+    "published_at": "2026-12-23T21:01:03"
+  }
+}

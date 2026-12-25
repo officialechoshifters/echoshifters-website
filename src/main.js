@@ -726,8 +726,23 @@ function feedRowHTML(carousel, index) {
   </a>`
 }
 
+// Feed entries that came straight from Instagram carry no slide files: their
+// cover is the post's own permalink (or the account's media URL). When an
+// entry has no cover at all, the post's permalink is used.
+function withInstagramCover(carousel) {
+  if (!carousel) return carousel
+  const slides = Array.isArray(carousel.slides) ? carousel.slides : []
+  if (slides.some((slide) => slide && (slide.file || slide.kind === 'video'))) return carousel
+  const permalink = String(carousel.post?.permalink || carousel.permalink || '').split('?')[0].replace(/\/+$/, '')
+  const cover = permalink ? `${permalink}/media/` : (carousel.media_url || carousel.thumbnail_url || '')
+  if (!cover) return carousel
+  const text = String(carousel.caption_text || '').split(/\r?\n/).map((line) => line.trim()).find((line) => line && !/^[A-Z][A-Z0-9 &+'\/-]{2,40}:$/.test(line)) || ''
+  return { ...carousel, slides: [{ id: 'title_text', kind: /^video$/i.test(String(carousel.media_type || '')) ? 'video' : 'image', file: cover, text: text.slice(0, 120) }] }
+}
+
 function renderFeedInto(el, carousels, viewable) {
   if (!el) return
+  carousels = (carousels || []).map(withInstagramCover)
   const useList = viewable && feedView === 'list'
   el.className = useList ? 'article-list' : 'carousel-feed'
   el.innerHTML = carousels.length
@@ -924,7 +939,7 @@ async function loadCarouselFeed() {
     // IG-synced entries live under /media/...; the poller diffs just those.
     __echoshiftersIgIds = new Set(carousels.filter((c) => String(c.directory || '').startsWith('/media/')).map((c) => c.id))
     if (!carousels.length) throw new Error('No carousel data')
-    window.__echoshiftersCarousels = carousels
+    window.__echoshiftersCarousels = carousels.map(withInstagramCover)
     window.__echoshiftersGetCaption = getCaption
     // A 401 never reaches here (early return), so anyone rendering the feed is
     // signed in — the server already checked the Clerk session.

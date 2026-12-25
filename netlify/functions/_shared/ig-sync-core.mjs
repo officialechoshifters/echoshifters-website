@@ -256,6 +256,9 @@ export async function runSync(options = {}) {
   const refused = []
   const failed = []
   const relinked = []
+  const upgraded = []
+
+  let ingestedCount = 0
 
   for (const item of items) {
     const itemId = String(item.id)
@@ -271,6 +274,23 @@ export async function runSync(options = {}) {
     }
     const current = existing.find((entry) => String(entry.id) === itemId)
     if (current && mediaEntryIsComplete(current)) {
+      // A post backfilled from Instagram's own permalink (import_media) has no
+      // copied slides; swap that temporary cover for the account's live media
+      // URL as soon as the listing carries one.
+      if (current.imported_from_instagram && item.media_url) {
+        const slide = (current.slides || [])[0]
+        if (slide && slide.kind !== 'video') {
+          slide.file = item.media_url
+          delete current.imported_from_instagram
+          upgraded.push(itemId)
+          await writeIndex(existing)
+        } else if (slide && slide.kind === 'video' && String(item.media_type).toUpperCase() === 'VIDEO') {
+          current.video_sources = [{ slide: slide.id, url: item.media_url }]
+          delete current.imported_from_instagram
+          upgraded.push(itemId)
+          await writeIndex(existing)
+        }
+      }
       // Instagram hands out video links that EXPIRED after a few days. The
       // listing carries the current link for every media item, so refresh the
       // stored one on each run — a reel that could not be copied plays from
@@ -291,7 +311,8 @@ export async function runSync(options = {}) {
       break
     }
     try {
-      const carousel = await ingestMedia(item, token, account)
+      const carousel = await ingestMedia(item, token, account, options)
+      ingestedCount++
       carousel.verified_at = new Date().toISOString()
       if (current) {
         // Re-ingest: replace the incomplete entry in place.
@@ -324,6 +345,8 @@ export async function runSync(options = {}) {
       synced: added.length,
       total: existing.length,
       added,
+      ingested: ingestedCount,
+      upgraded,
       // Reels whose Instagram video link was refreshed this run.
       relinked,
       pruned,
@@ -350,7 +373,12 @@ export function sortNewestFirst(carousels) {
     .map(({ c }) => c)
 }
 
-async function ingestMedia(item, token, account) {
+async function ingestMedia(item, token, account, options = {}) {
+  // import_media mode: posts older than what Instagram's media list exposes
+  // carry download links that expired long ago, so nothing can be fetched.
+  // Build the entry from the listing instead (caption, permalink cover, and
+  // the account's media URL when it still carries one).
+  if (options.importMedia === true) return importMediaEntry(item, account)
   const details = await fetchIgMedia(item.id, token)
   if (!details || details.error) throw new Error(`Instagram details unavailable for ${item.id}: ${JSON.stringify(details?.error || details)}`)
   // Some media objects come back without a permalink/timestamp even though the
@@ -452,4 +480,47 @@ async function ingestMedia(item, token, account) {
     ...(missing > 0 ? { missing_slides: missing } : {}),
     ...(videoSources.length ? { video_sources: videoSources } : {}),
   }
+}
+
+// An index entry for one media-listing item, built without downloading its
+// media. Used for posts that predate what the media list exposes (their
+// download links expired): the cover points at Instagram's permalink, which
+// the browser follows, and a reel keeps the account's media URL when the
+// listing still carries one. Marked `imported_from_instagram` so the normal
+// sync can swap in the live media link later.
+async function importMediaEntry(item, account) {
+  const id = String(item.id)
+  const captionText = String(item.caption || '')
+  const isReel = String(item.media_type || '').toUpperCase() === 'VIDEO'
+  const { topics, tags } = topicsFromCaption(captionText)
+  const finalTopics = isReel ? [reelTopicFromCaption(captionText)] : topics
+  const lines = captionText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  // The first line is the category heading ("SCIENCE:") on authored posts, not
+  // a reader-facing title — take the first real sentence instead.
+  const firstLine = (lines.find((line) => !/^[A-Z][A-Z0-9 &+'\/-]{2,40}:$/.test(line)) || `Instagram post · ${id}`).slice(0, 120)
+  const permalink = String(item.permalink || '').split('?')[0].replace(/\/+$/, '')
+  const cover = permalink ? `${permalink}/media/` : item.media_url || item.thumbnail_url || ''
+  if (!cover) throw new Error(`No cover for ${id} (no permalink and no media_url)`)
+  const base = `carousels/article_IG_${id}`
+  await store().set(`${base}/caption.txt`, captionText, { contentType: 'text/plain; charset=utf-8' })
+  return {
+    id,
+    account: String(account),
+    media_type: item.media_type || 'IMAGE',
+    directory: `/media/${base}`,
+    caption: `/media/${base}/caption.txt`,
+    caption_text: captionText,
+    topic: finalTopics.join(','),
+    tags,
+    timestamp: item.timestamp,
+    permalink: item.permalink || '',
+    slides: [{ id: 'title_text', kind: isReel ? 'video' : 'image', file: cover, text: firstLine, ...(isReel ? { source: 'instagram' } : {}) }],
+    ...(isReel && item.media_url ? { video_sources: [{ slide: 'title_text', url: item.media_url }] } : {}),
+    imported_from_instagram: true,
+  }
+}
+
+// Public wrapper for the manual admin endpoint (backfill one post at a time).
+export async function importMediaEntryPublic(item, account) {
+  return importMediaEntry(item, account)
 }

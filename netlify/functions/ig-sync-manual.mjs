@@ -3,8 +3,8 @@
 //
 //   curl -X POST "https://<your-site>.netlify.app/.netlify/functions/ig-sync-manual?token=<IG_SYNC_TOKEN>"
 
-import { env, getIgToken, readIndex, writeIndex, deleteCarouselBlobs, addDeletedMediaIds, readDeletedMediaIds, writeDeletedMediaIds, store } from './_shared/ig-utils.mjs'
-import { runSync } from './_shared/ig-sync-core.mjs'
+import { env, getIgToken, readIndex, writeIndex, deleteCarouselBlobs, addDeletedMediaIds, readDeletedMediaIds, writeDeletedMediaIds, store, fetchIgMedia } from './_shared/ig-utils.mjs'
+import { runSync, importMediaEntryPublic } from './_shared/ig-sync-core.mjs'
 
 export default async (req) => {
   const url = new URL(req.url)
@@ -96,6 +96,48 @@ export default async (req) => {
     return new Response(JSON.stringify({ reels: existing.filter((e) => e.media_type === 'VIDEO').length, changed }), {
       status: 200, headers: { 'content-type': 'application/json' },
     })
+  }
+
+  // Admin capability: ?import_media=1 backfills the posts Instagram's media
+  // list no longer exposes (only the newest ~31 are listed; older ones return
+  // "not found" and cannot be downloaded). Instead of downloading, it builds
+  // the mirror entry from a direct media lookup: id, caption, permalink,
+  // timestamp and media_type are still served for every post the account
+  // owns. The cover is Instagram's own permalink and the listing's media URL
+  // is kept for reels. `ids=<id1,id2>` names the posts to import; repeat until
+  // `remaining` is empty.
+  if (url.searchParams.get('import_media') === '1') {
+    const token = await getIgToken()
+    const userId = env('IG_USER_ID')
+    if (!token || !userId) return new Response(JSON.stringify({ error: 'Instagram token/account not configured.' }), { status: 500, headers: { 'content-type': 'application/json' } })
+    const maxMs = Number(url.searchParams.get('maxMs')) || 6000
+    const startedAt = Date.now()
+    const existing = await readIndex()
+    const have = new Set(existing.map((e) => String(e.id)))
+    const candidates = [...new Set((url.searchParams.get('ids') || '').split(',').map((s) => s.trim()).filter(Boolean))]
+    const added = []
+    const failed = []
+    const remaining = []
+    for (const id of candidates) {
+      if (Date.now() - startedAt > maxMs) { remaining.push(id); continue }
+      if (have.has(id)) continue
+      try {
+        const details = await fetchIgMedia(id, token)
+        if (!details || details.error || !String(details.id || '') || String(details.id) !== id) { failed.push({ id, error: 'not reachable' }); continue }
+        details.caption = details.caption || ''
+        const entry = await importMediaEntryPublic(details, userId)
+        existing.push(entry)
+        have.add(id)
+        added.push(id)
+      } catch (error) {
+        failed.push({ id, error: String((error && error.message) || error) })
+      }
+    }
+    if (added.length) {
+      existing.sort((a, b) => (Date.parse(b.timestamp || '') || 0) - (Date.parse(a.timestamp || '') || 0))
+      await writeIndex(existing)
+    }
+    return new Response(JSON.stringify({ added, failed, remaining, total: existing.length }), { status: 200, headers: { 'content-type': 'application/json' } })
   }
 
   // Admin capability: ?prune_ids=<id1,id2> tombstones specific media ids and

@@ -1,0 +1,11 @@
+AI & FINANCE:
+
+Vitalik Buterin's 'Lean Ethereum' strategy aims to overhaul nearly all core protocols over three to four years to counter quantum computing and AI threats, with the Ethereum Foundation entering 'war mode' in December.
+
+The Foundation urgently addressed BN254 curve vulnerabilities in privacy tools like Tornado Cash, calling it insecure after research revealed 54.6% of ETH holdings rely on exposed public keys vulnerable to AI compromise. This finding aligns with findings that AI could break ECDSA signatures used by Ethereum and Bitcoin in months, not years.
+
+Ethereum prioritized post-quantum cryptography over speed, drafting EIP-8288 to bundle signatures into compact proofs. The Foundation shifted focus from quantum to AI risks after research showed AI could threaten cryptography faster than quantum computers.
+
+In December, the Foundation declared 'war mode,' urging immediate action on BN254 and accelerating the Hegotá upgrade to early 2027. The Foundation warned Tornado Cash users to withdraw, noting ordinary wallets require no action.
+
+Ethereum's security-focused approach reflects a broader industry shift toward cryptographic resilience, as major tech firms also pushed for faster post-quantum adoption amid AI-driven vulnerabilities.
