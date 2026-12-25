@@ -89,10 +89,15 @@ export default async (request) => {
       youtubeStore().get('youtube/worker-last-run', { type: 'json' }).catch(() => null),
     ])
     const publicRecords = records.map(normalizeRecord)
+    const lastUploadMs = Date.parse(settings.last_upload_at || '') || 0
+    const nextUploadAt = lastUploadMs ? new Date(lastUploadMs + 30 * 60 * 1000).toISOString() : null
     return json({
       ok: true,
       connection: publicConnectionStatus(connection),
       publishing_enabled: settings.autoPublish === true,
+      last_upload_at: settings.last_upload_at || null,
+      next_upload_at: nextUploadAt,
+      upload_interval_minutes: 30,
       worker_last_run: worker || null,
       locks: await readLockSummary(),
       summary: youtubeRecordsSummary(records),

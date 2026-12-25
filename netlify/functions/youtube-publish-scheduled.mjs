@@ -6,7 +6,9 @@
 
 import { readYouTubeSettings } from './_shared/youtube-publish.mjs'
 
-export const config = { schedule: '*/15 * * * *' }
+// Every 5 minutes so a due upload lands close to its 30-minute slot; the
+// worker itself enforces the 30-minute spacing.
+export const config = { schedule: '*/5 * * * *' }
 
 async function triggerWorker() {
   const base = process.env.URL || 'https://echoshifters.com'

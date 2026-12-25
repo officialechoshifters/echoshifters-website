@@ -455,7 +455,7 @@ function handleRoute() {
     return
   }
   const key = hash.slice(1)
-  if (key === 'page/admin/youtube') { setPageMeta(`YouTube Publishing${SEO_TITLE_SUFFIX}`, 'Connect YouTube, control automatic Reel publishing, and review private uploads.'); return renderYouTubeAdminPage() }
+  if (key === 'page/admin/youtube') { setPageMeta(`YouTube Publishing${SEO_TITLE_SUFFIX}`, 'Connect YouTube, control automatic Reel publishing, and review uploads.'); return renderYouTubeAdminPage() }
   if (key === 'page/about') { setPageMeta(`About${SEO_TITLE_SUFFIX}`, 'Learn about ECHOSHIFTERS: an independent publication that tracks breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.'); return renderAboutPage() }
   if (key === 'page/topics') { setPageMeta(`Topics${SEO_TITLE_SUFFIX}`, 'Browse every ECHOSHIFTERS topic, from AI and Business to Finance, Politics, Science, and Technology, and open its index of articles.'); return renderTopicsPage() }
   if (key.startsWith('page/topic/')) {
@@ -1489,7 +1489,7 @@ function youtubeAdminRecordHTML(record) {
   const title = safeText(record.title || record.instagram_media_id || 'Reel')
   const id = safeText(record.instagram_media_id || '')
   const status = safeText(record.status || 'queued')
-  const privacy = safeText(record.privacy_status || 'private')
+  const privacy = safeText(record.privacy_status || 'public')
   const youtubeId = record.youtube_video_id ? `<span>YouTube ID: <code>${safeText(record.youtube_video_id)}</code></span>` : ''
   const error = record.last_error ? `<p class="youtube-admin-error">${safeText(record.last_error)}</p>` : ''
   const retry = record.status === 'failed' ? `<button class="secondary youtube-admin-retry" type="button" data-media-id="${id}">Retry</button>` : ''
@@ -1511,7 +1511,7 @@ function youtubeAdminHTML(payload) {
     <a class="back-link" href="#page/articles">← Back to the journal</a>
     <div class="eyebrow">Admin · Publishing</div>
     <h1>YouTube<br><em>Reels.</em></h1>
-    <p class="page-lead">Reels detected by the existing Instagram sync are downloaded and uploaded to YouTube as private videos. No image posts or carousels are queued.</p>
+    <p class="page-lead">Reels detected by the existing Instagram sync are downloaded and uploaded to YouTube as public videos, at most one every 30 minutes. No image posts or carousels are queued.</p>
     <div class="youtube-admin-grid">
       <section class="youtube-admin-card">
         <div class="eyebrow">Connection</div>
@@ -1523,7 +1523,7 @@ function youtubeAdminHTML(payload) {
       <section class="youtube-admin-card">
         <div class="eyebrow">Automatic publishing</div>
         <h2>${publishing ? 'Enabled' : 'Disabled'}</h2>
-        <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded privately.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>
+        <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded publicly, one every 30 minutes.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>${payload.next_upload_at ? `<p class="youtube-admin-note">Next upload slot: ${safeText(payload.next_upload_at)}</p>` : ''}
         <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}<button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button>${failed.length ? '<button class="secondary youtube-admin-reset-failed" type="button">Reset failed & retry</button>' : ''}</div>
         ${payload.worker_last_run ? `<p class="youtube-admin-note">Last worker run: ${safeText(payload.worker_last_run.stage || '')} at ${safeText(payload.worker_last_run.at || '')}${payload.worker_last_run.error ? ` — ${safeText(payload.worker_last_run.error)}` : ''}${typeof payload.worker_last_run.processed === 'number' ? ` · processed ${payload.worker_last_run.processed}, failed ${payload.worker_last_run.failed}, remaining ${payload.worker_last_run.remaining}` : ''}</p>` : ''}
       </section>

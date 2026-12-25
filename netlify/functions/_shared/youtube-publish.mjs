@@ -19,8 +19,11 @@ const UPLOAD_RETRY_LIMIT = 5
 const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const LOCK_TTL_MS = 15 * 60 * 1000
+const UPLOAD_SPACING_MS = 30 * 60 * 1000
 
-export const YOUTUBE_PRIVACY_STATUS = 'private'
+// Reels are uploaded as public videos. The queue spaces uploads so YouTube's
+// daily quota is consumed steadily instead of all at once.
+export const YOUTUBE_PRIVACY_STATUS = 'public'
 export const REEL_MEDIA_TYPES = new Set(['VIDEO', 'REELS'])
 export const REEL_PRODUCT_TYPES = new Set(['REELS', 'REEL'])
 
@@ -114,13 +117,16 @@ export async function readYouTubeSettings() {
   const stored = await store().get(SETTINGS_KEY, { type: 'json' }).catch(() => null)
   return {
     autoPublish: stored ? stored.autoPublish === true : env('YOUTUBE_AUTO_PUBLISH') === '1' || env('YOUTUBE_AUTO_PUBLISH') === 'true',
+    last_upload_at: stored?.last_upload_at || null,
     updated_at: stored?.updated_at || null,
   }
 }
 
 export async function saveYouTubeSettings(settings) {
+  const existing = await store().get(SETTINGS_KEY, { type: 'json' }).catch(() => null)
   const next = {
     autoPublish: settings.autoPublish === true,
+    last_upload_at: settings.last_upload_at ?? existing?.last_upload_at ?? null,
     updated_at: new Date(nowMs()).toISOString(),
   }
   await store().setJSON(SETTINGS_KEY, next)
@@ -317,8 +323,10 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
     const errorBody = await startResponse.json().catch(() => ({}))
     const error = new Error(`YouTube upload initialization failed (${startResponse.status})${errorBody?.error?.message ? `: ${errorBody.error.message}` : ''}.`)
     error.status = startResponse.status
-    error.retryable = startResponse.status === 429 || startResponse.status >= 500
-    error.revoked = startResponse.status === 401 && /invalid|revoke|expired/i.test(String(errorBody?.error?.message || ''))
+    const reason = String(errorBody?.error?.message || '')
+    error.quotaExceeded = /quota|exceeded the number of videos|dailyLimitExceeded/i.test(reason) || errorBody?.error?.errors?.some((e) => /quota|uploadLimitExceeded|dailyLimitExceeded/i.test(String(e?.reason || '')))
+    error.retryable = error.quotaExceeded || startResponse.status === 429 || startResponse.status >= 500
+    error.revoked = startResponse.status === 401 && /invalid|revoke|expired/i.test(reason)
     throw error
   }
   const uploadUrl = startResponse.headers.get('location')
@@ -337,8 +345,10 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
   if (!uploadResponse.ok || !result.id) {
     const error = new Error(`YouTube upload failed (${uploadResponse.status})${result?.error?.message ? `: ${result.error.message}` : ''}.`)
     error.status = uploadResponse.status
-    error.retryable = uploadResponse.status === 429 || uploadResponse.status >= 500
-    error.revoked = uploadResponse.status === 401 && /invalid|revoke|expired/i.test(String(result?.error?.message || ''))
+    const reason = String(result?.error?.message || '')
+    error.quotaExceeded = /quota|exceeded the number of videos|dailyLimitExceeded/i.test(reason) || result?.error?.errors?.some((e) => /quota|uploadLimitExceeded|dailyLimitExceeded/i.test(String(e?.reason || '')))
+    error.retryable = error.quotaExceeded || uploadResponse.status === 429 || uploadResponse.status >= 500
+    error.revoked = uploadResponse.status === 401 && /invalid|revoke|expired/i.test(reason)
     throw error
   }
   return {
@@ -448,7 +458,7 @@ async function processOneRecord(record, options = {}) {
       expectedPrivacyStatus: YOUTUBE_PRIVACY_STATUS,
     })
     if (uploaded.privacyStatus !== YOUTUBE_PRIVACY_STATUS) {
-      const privacyError = new Error(`YouTube returned privacy status "${uploaded.privacyStatus}" instead of private. Upload not recorded as successful.`)
+      const privacyError = new Error(`YouTube returned privacy status "${uploaded.privacyStatus}" instead of ${YOUTUBE_PRIVACY_STATUS}. Upload not recorded as successful.`)
       privacyError.retryable = false
       throw privacyError
     }
@@ -464,6 +474,19 @@ async function processOneRecord(record, options = {}) {
     })
     return { status: 'uploaded', record: done }
   } catch (error) {
+    // A quota exhaustion is not a real failure: the Reel simply waits for the
+    // daily quota to reset. Keep it queued with a waiting note and do not burn
+    // retry attempts, so it is picked up automatically instead of failing out.
+    if (error?.quotaExceeded) {
+      const waiting = await writeRecord({
+        ...working,
+        status: 'queued',
+        last_error: String(error?.message || 'YouTube daily upload quota reached; waiting for reset.').slice(0, 500),
+        next_retry_at: '',
+        quota_waiting: true,
+      })
+      return { status: 'queued', skipped: 'quota-exceeded', error: waiting.last_error, record: waiting }
+    }
     const retryable = error?.retryable !== false
     const retryCount = (Number(working.retry_count) || 0) + 1
     const delay = retryDelayMs({ ...working, retry_count: retryCount })
@@ -493,11 +516,28 @@ export async function processYouTubeQueue(options = {}) {
   const pending = records.filter((record) => record.status === 'queued' || record.status === 'failed' || record.status === 'uploading')
   const processed = []
   const failed = []
+
+  // Pace uploads: at most one Reel every 30 minutes. The last upload time is
+  // persisted in settings so restarts/scheduled runs respect the same window.
+  const lastUploadMs = asTimestamp(settings.last_upload_at || '')
+  const spacing = options.ignoreSpacing ? 0 : UPLOAD_SPACING_MS
+  const windowOpen = !lastUploadMs || nowMs() - lastUploadMs >= spacing
+  if (!windowOpen) {
+    const nextAt = new Date(lastUploadMs + spacing).toISOString()
+    return { ok: true, skipped: 'upload-spacing', next_upload_at: nextAt, processed: [], failed: [], remaining: pending.length, settings }
+  }
+
   for (const record of pending) {
     if (nowMs() - startedAt >= maxMs) break
     const outcome = await processOneRecord(record, { ...options, instagramItem: itemById.get(String(record.instagram_media_id)) || null })
-    if (outcome.status === 'uploaded' && !outcome.skipped) processed.push({ media_id: record.instagram_media_id, youtube_video_id: outcome.record?.youtube_video_id || '' })
-    else if (outcome.status === 'failed' && !outcome.skipped) failed.push({ media_id: record.instagram_media_id, error: outcome.error || '' })
+    if (outcome.status === 'uploaded' && !outcome.skipped) {
+      processed.push({ media_id: record.instagram_media_id, youtube_video_id: outcome.record?.youtube_video_id || '' })
+      // One upload per 30-minute window: stop after the first success.
+      await saveYouTubeSettings({ autoPublish: settings.autoPublish, last_upload_at: new Date(nowMs()).toISOString() })
+      break
+    } else if (outcome.status === 'failed' && !outcome.skipped) {
+      failed.push({ media_id: record.instagram_media_id, error: outcome.error || '' })
+    }
   }
   return { ok: true, processed, failed, remaining: Math.max(0, pending.length - processed.length - failed.length), settings }
 }
