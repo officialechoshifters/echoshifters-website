@@ -217,6 +217,18 @@ try {
   await publish.saveYouTubeSettings({ autoPublish: false })
   const disabled = await publish.runYouTubePublishingPass({ items: [reel], force: false })
   check('disabled automatic publishing skips queue processing', disabled.skipped === 'automatic-publishing-disabled')
+
+  // A non-private response must never be recorded as a successful upload.
+  resetStore()
+  const privacyReel = { ...reel, id: 'ig-reel-privacy', media_url: 'https://cdn.test/reel-privacy.mp4', caption: 'Privacy must stay private. Done.' }
+  mediaByUrl.set('https://cdn.test/reel-privacy.mp4', { bytes: new Uint8Array([3, 3, 3]) })
+  mediaByUrl.set('graph:ig-reel-privacy', privacyReel)
+  await publish.queueReelsFromItems([privacyReel])
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/upload-privacy' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-public-should-not-save', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const privacyRun = await publish.processYouTubeQueue({ force: true })
+  const privacyRecord = await store.get('youtube/records/ig-reel-privacy', { type: 'json' })
+  check('non-private upload response is treated as failure', privacyRun.failed.length === 1 && privacyRecord.status === 'failed' && privacyRecord.youtube_video_id === '' && privacyRecord.last_error.includes('instead of private'))
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null

@@ -287,7 +287,7 @@ async function getAccessTokenForUpload() {
   return result.accessToken
 }
 
-export async function uploadPrivateVideoToYouTube({ bytes, title, description, contentType = 'video/mp4', accessToken }) {
+export async function uploadPrivateVideoToYouTube({ bytes, title, description, contentType = 'video/mp4', accessToken, expectedPrivacyStatus = YOUTUBE_PRIVACY_STATUS }) {
   if (!bytes?.byteLength) throw new Error('No video bytes to upload.')
   const token = accessToken || await getAccessTokenForUpload()
   const metadata = {
@@ -340,7 +340,7 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
   }
   return {
     videoId: String(result.id),
-    privacyStatus: String(result.status?.privacyStatus || YOUTUBE_PRIVACY_STATUS),
+    privacyStatus: String(result.status?.privacyStatus || expectedPrivacyStatus),
   }
 }
 
@@ -442,7 +442,13 @@ async function processOneRecord(record, options = {}) {
       description,
       contentType: download.contentType,
       accessToken: options.accessToken,
+      expectedPrivacyStatus: YOUTUBE_PRIVACY_STATUS,
     })
+    if (uploaded.privacyStatus !== YOUTUBE_PRIVACY_STATUS) {
+      const privacyError = new Error(`YouTube returned privacy status "${uploaded.privacyStatus}" instead of private. Upload not recorded as successful.`)
+      privacyError.retryable = false
+      throw privacyError
+    }
     const done = await writeRecord({
       ...working,
       youtube_video_id: uploaded.videoId,
