@@ -19,7 +19,6 @@ const UPLOAD_RETRY_LIMIT = 5
 const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const LOCK_TTL_MS = 15 * 60 * 1000
-const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3'
 
 export const YOUTUBE_PRIVACY_STATUS = 'private'
 export const REEL_MEDIA_TYPES = new Set(['VIDEO', 'REELS'])
@@ -302,7 +301,9 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
       selfDeclaredMadeForKids: false,
     },
   }
-  const startResponse = await fetch(`${YOUTUBE_API_BASE}/upload/videos?uploadType=resumable&part=snippet,status`, {
+  // YouTube resumable uploads go to the /upload host path, not the data API
+  // host: https://www.googleapis.com/upload/youtube/v3/videos
+  const startResponse = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', {
     method: 'POST',
     headers: {
       authorization: `Bearer ${token}`,

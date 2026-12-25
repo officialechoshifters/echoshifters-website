@@ -76,7 +76,7 @@ function memoryStore() {
 
 globalThis.fetch = async (input, init = {}) => {
   const url = String(input)
-  if (url.startsWith('https://www.googleapis.com/youtube/v3/upload/videos')) {
+  if (url.startsWith('https://www.googleapis.com/upload/youtube/v3/videos')) {
     youtubeStarts.push({ url, init, body: JSON.parse(String(init.body || '{}')) })
     return nextYouTubeStart || new Response(JSON.stringify({ error: { message: 'not configured' } }), { status: 500, headers: { 'content-type': 'application/json' } })
   }
@@ -152,6 +152,7 @@ try {
   const uploaded = await publish.processYouTubeQueue({ force: true, maxMs: 5000 })
   check('queued Reel uploads successfully', uploaded.processed.length === 1 && uploaded.processed[0].youtube_video_id === 'yt-test-1')
   check('generated YouTube upload requests are always private', youtubeStarts.length === 1 && youtubeStarts[0].body.status.privacyStatus === 'private')
+  check('resumable upload uses the /upload endpoint', youtubeStarts[0].url === 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status')
   check('generated title is first meaningful sentence', youtubeStarts[0].body.snippet.title === 'A new policy takes effect today.')
   check('generated description is the full Instagram caption', youtubeStarts[0].body.snippet.description === reel.caption)
   check('upload sends original video bytes', youtubeUploads.length === 1 && youtubeUploads[0].init.body.byteLength === 4 && youtubeUploads[0].init.method === 'PUT')
