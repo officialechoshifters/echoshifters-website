@@ -63,12 +63,12 @@ async function loadClerk() {
 document.querySelector('#app').innerHTML = `
   <header class="topbar"><a class="logo" href="#home" aria-label="ECHOSHIFTERS home"><img src="${logoArt}" alt="" width="990" height="160" decoding="async"></a><button class="menu" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav class="nav"><a href="#page/about" data-page="page/about">About Us</a><a href="#page/articles" data-page="page/articles">Articles</a><a href="#page/topics" data-page="page/topics">Topics</a><a href="#page/contact" class="touch" data-page="page/contact">Get in Touch</a><a href="#page/newsletter" data-page="page/newsletter">Newsletter</a><span id="auth-controls"></span></nav></header>
   <main>
-    <section id="home" class="hero"><div><div class="eyebrow">Independent curated platform</div><h1>Neural accuracy,<br>pristine <em>facts.</em></h1><p>ECHOSHIFTERS is a quiet place for sharp ideas, thoughtful stories, and the people who keep looking closer.</p><div class="actions"><a class="primary" href="#page/articles">Explore the journal ↗</a><a class="secondary" href="#page/about">About ECHOSHIFTERS</a></div></div><div class="hero-art"><img class="hero-photo" src="${heroArt}" alt="Aerial night view of a glowing city intersection with crowds and a large public news screen"></div></section>
+    <section id="home" class="hero"><div><div class="eyebrow">Independent curated platform</div><h1 class="hero-title">Neural accuracy,<br>pristine <em>facts.</em></h1><p>ECHOSHIFTERS is a quiet place for sharp ideas, thoughtful stories, and the people who keep looking closer.</p><div class="actions"><a class="primary" href="#page/articles">Explore the journal ↗</a><a class="secondary" href="#page/about">About ECHOSHIFTERS</a></div></div><div class="hero-art"><img class="hero-photo" src="${heroArt}" alt="Aerial night view of a glowing city intersection with crowds and a large public news screen" width="1216" height="832" fetchpriority="high" decoding="async"></div></section>
     <div class="ticker"><span><b>✦</b> NEW PERSPECTIVES, BIWEEKLY</span><span>DESIGNED FOR THE CURIOUS</span><span><b>✦</b> ECHOSHIFTERS / EST. 2026</span></div>
     <section id="about" class="section"><div class="about"><h2>A publication for<br><em>the in-between.</em></h2><div class="about-copy"><p>News moves fast, but accuracy shouldn't be compromised. We track breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.</p></div></div></section>
     <section id="articles" class="section"><div class="section-head"><h2>Top<br><em>news.</em></h2><p class="section-intro">The latest stories from the journal.</p></div><div id="carousel-feed" class="carousel-feed" data-feed="home"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way. Sign in to access the journal when it launches.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>
     <section id="topics" class="section"><div class="section-head"><h2>Follow your<br><em>curiosity.</em></h2><p class="section-intro">Explore the subjects that keep us looking closer.</p></div><div class="topics-grid">${['AI','Business','Finance','Politics','Science','Technology'].map((topic, index) => `<a class="topic-card" href="#page/topic/${topicToSlug(topic)}"><span class="topic-number">${String(index + 1).padStart(2, '0')}</span><span>${topic}</span><span class="topic-arrow">↗</span></a>`).join('')}</div></section>
-    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h1>Let’s make<br><em>contact.</em></h1><p>The ECHOSHIFTERS contact desk is being prepared. Final contact details and an enquiry form will be added here.</p><a class="primary" href="mailto:contact@echoshifters.com">Contact us →</a><p class="contact-fallback">Or write to <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p></div></section>
+    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h2 class="home-subheading">Let’s make<br><em>contact.</em></h2><p>The ECHOSHIFTERS contact desk is being prepared. Final contact details and an enquiry form will be added here.</p><a class="primary" href="mailto:contact@echoshifters.com">Contact us →</a><p class="contact-fallback">Or write to <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p></div></section>
     <section id="newsletter" class="section"><div class="newsletter"><div><div class="eyebrow">The biweekly dispatch — coming soon</div><h2>A little light for your inbox, soon.</h2><p>One thoughtful note every two weeks. No noise, no rush, just the good stuff. Signups open when the first issue lands.</p></div><a class="newsletter-cta" id="newsletter-action" href="#page/newsletter">See what's coming →</a></div></section>
   </main>
   <footer class="footer"><div class="footer-top"><a class="logo" href="#home">ECHO<span>S</span>HIFTERS</a><div class="footer-links"><a href="#page/about" data-page="page/about">About Us</a><a href="#page/articles" data-page="page/articles">Articles</a><a href="#page/topics" data-page="page/topics">Topics</a><a href="#page/newsletter" data-page="page/newsletter">Newsletter</a><a href="#page/contact" data-page="page/contact">Get in Touch</a><a href="#page/legal" data-page="page/legal">Legal</a><a href="#home" id="cookie-settings">Cookie settings</a></div></div><div class="copyright">© 2026 ECHOSHIFTERS. Made for the curious.</div></footer>
@@ -414,12 +414,37 @@ function markActiveNav(hash) {
 
 const LEGACY_PAGE_ROUTES = { contact: 'contact', about: 'about', articles: 'articles', topics: 'topics', newsletter: 'newsletter', legal: 'legal' }
 
+// ---- Per-route SEO ---------------------------------------------------------
+// The app is a hash-router SPA: every view lives at the canonical homepage URL
+// (https://echoshifters.com/), so each view gets a unique title and meta
+// description (no duplicate titles across views) and the canonical stays on
+// the homepage. Titles/descriptions only reflect content that actually exists
+// in the app — no invented copy.
+const SEO_SITE = 'ECHOSHIFTERS'
+const SEO_TITLE_SUFFIX = ` — ${SEO_SITE}`
+function setPageMeta(title, description) {
+  document.title = title
+  let meta = document.querySelector('meta[name="description"]')
+  if (!meta) {
+    meta = document.createElement('meta')
+    meta.setAttribute('name', 'description')
+    document.head.appendChild(meta)
+  }
+  if (description && meta.getAttribute('content') !== description) meta.setAttribute('content', description)
+}
+
 function handleRoute() {
   const hash = location.hash || '#home'
   markActiveNav(hash)
-  if (hash === '#home' || hash === '#') { renderHome(); return }
+  if (hash === '#home' || hash === '#') {
+    setPageMeta(`ECHOSHIFTERS — Ideas After Dark | Independent Curated Journal`, 'ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.')
+    renderHome()
+    return
+  }
   // Everything below this line requires an account: articles, topics, stories.
   if (!hasAccount()) {
+    setPageMeta(`Members Area${SEO_TITLE_SUFFIX}`, 'For members of ECHOSHIFTERS: sign in or create a free account to read the full journal, follow topics, and search every story.')
+    if (hash === '#page/admin/youtube') return renderLockedPage('The YouTube publishing controls')
     if (hash.startsWith('#article/')) return renderLockedPage('That story')
     if (hash === '#page/articles') return renderLockedPage('The journal')
     if (hash === '#page/topics') return renderLockedPage('The topic index')
@@ -430,15 +455,21 @@ function handleRoute() {
     return
   }
   const key = hash.slice(1)
-  if (key === 'page/about') return renderAboutPage()
-  if (key === 'page/topics') return renderTopicsPage()
-  if (key.startsWith('page/topic/')) return renderTopicPage(key.slice('page/topic/'.length))
-  if (key === 'page/newsletter') return renderNewsletterPage()
-  if (key === 'page/contact') return renderContactPage()
-  if (key === 'page/legal') return renderLegalPage()
-  if (key === 'page/terms') return renderLegalPage('terms')
-  if (key === 'page/privacy') return renderLegalPage('privacy')
-  if (key === 'page/articles') return renderArticlesPage()
+  if (key === 'page/admin/youtube') { setPageMeta(`YouTube Publishing${SEO_TITLE_SUFFIX}`, 'Connect YouTube, control automatic Reel publishing, and review private uploads.'); return renderYouTubeAdminPage() }
+  if (key === 'page/about') { setPageMeta(`About${SEO_TITLE_SUFFIX}`, 'Learn about ECHOSHIFTERS: an independent publication that tracks breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.'); return renderAboutPage() }
+  if (key === 'page/topics') { setPageMeta(`Topics${SEO_TITLE_SUFFIX}`, 'Browse every ECHOSHIFTERS topic, from AI and Business to Finance, Politics, Science, and Technology, and open its index of articles.'); return renderTopicsPage() }
+  if (key.startsWith('page/topic/')) {
+    const slug = decodeURIComponent(key.slice('page/topic/'.length) || '')
+    const name = buildTopicsData().find((t) => topicToSlug(t.name) === slug)?.name || TOPIC_LEGACY[slug]
+    setPageMeta(`${name || 'Topic'} stories${SEO_TITLE_SUFFIX}`, name ? `Stories filed under ${name} in the ECHOSHIFTERS journal — sharp ideas, thoughtful stories, and visual culture.` : 'That subject does not have its own index page — browse every story in the ECHOSHIFTERS journal instead.')
+    return renderTopicPage(key.slice('page/topic/'.length))
+  }
+  if (key === 'page/newsletter') { setPageMeta(`The Biweekly Dispatch${SEO_TITLE_SUFFIX}`, 'The biweekly ECHOSHIFTERS dispatch is on its way: one thoughtful note every two weeks, no noise, no rush. Signups open when the first issue is ready.'); return renderNewsletterPage() }
+  if (key === 'page/contact') { setPageMeta(`Contact${SEO_TITLE_SUFFIX}`, 'Get in touch with the ECHOSHIFTERS desk — questions, pitches, partnerships, and sponsorships. Write to contact@echoshifters.com.'); return renderContactPage() }
+  if (key === 'page/legal') { setPageMeta(`Legal, Terms & Privacy${SEO_TITLE_SUFFIX}`, 'Everything legal, in one place: the ECHOSHIFTERS terms of use and privacy policy, each with its own last-updated date.'); return renderLegalPage() }
+  if (key === 'page/terms') { setPageMeta(`Terms of Use${SEO_TITLE_SUFFIX}`, 'The terms of use for ECHOSHIFTERS.'); return renderLegalPage('terms') }
+  if (key === 'page/privacy') { setPageMeta(`Privacy Policy${SEO_TITLE_SUFFIX}`, 'How ECHOSHIFTERS collects, uses, and safeguards your information.'); return renderLegalPage('privacy') }
+  if (key === 'page/articles') { setPageMeta(`The Journal${SEO_TITLE_SUFFIX}`, 'The latest stories from the ECHOSHIFTERS journal, each one a carousel of frames with the full caption underneath.'); return renderArticlesPage() }
   // A bare fragment (#contact, #about) — legacy links, shared URLs, or a
   // hand-typed hash. Send it to the real page instead of dumping the visitor
   // on the homepage with no explanation.
@@ -446,6 +477,7 @@ function handleRoute() {
     location.replace(`#page/${LEGACY_PAGE_ROUTES[key]}`)
     return
   }
+  setPageMeta(`ECHOSHIFTERS — Ideas After Dark | Independent Curated Journal`, 'ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.')
   renderHome()
 }
 
@@ -773,7 +805,10 @@ function feedCardHTML(carousel) {
   const chips = topics.length ? `<div class="card-topics">${topics.slice(0, 2).map((topic) => `<span class="cover-topic">${safeText(topic)}</span>`).join('')}</div>` : ''
   const nav = slides.length > 1 ? `<button class="cover-nav left" type="button" aria-label="Previous image">←</button><button class="cover-nav right" type="button" aria-label="Next image">→</button>` : ''
   const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
-  const firstSlide = source?.url ? { ...(slides[0] || {}), fallback: source.url } : (slides[0] || {})
+  const title = bestTitle(carousel)
+  // Empty cover slides fall back to the story title as their alt text.
+  const firstSlide = { ...(slides[0] || {}), text: (slides[0] || {}).text || title }
+  if (source?.url) firstSlide.fallback = source.url
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
     ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
@@ -1252,13 +1287,14 @@ async function openArticle(id) {
   }
   const title = bestTitle(carousel) || articleTitle(carousel)
   const caption = displayText(await getCaption(carousel))
+  setPageMeta(`${title}${SEO_TITLE_SUFFIX}`, caption.replace(/\s+/g, ' ').trim().slice(0, 155) || `A story from the ECHOSHIFTERS journal: ${title}.`)
   document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal · ${safeText(carousel.id)}</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div><span class="detail-index">01 / ${String(slides.length).padStart(2, '0')}</span></div><div class="story-layout"><aside class="caption-panel"><div><div class="eyebrow">Instagram caption</div><h2>The story in full.</h2></div><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><button class="carousel-control prev" aria-label="Previous slide">←</button><div class="story-stage"></div><button class="carousel-control next" aria-label="Next slide">→</button></div><div class="story-meta"><span id="story-progress">01 / ${String(slides.length).padStart(2, '0')}</span><span>Swipe or use the arrows to explore</span></div></div></div></section>`
   activeStory = { id: carousel.id, slides, index: 0 }
   const stage = document.querySelector('.story-stage')
   const progress = document.querySelector('#story-progress')
   activeStory.render = () => {
     const slide = slides[activeStory.index] || {}
-    stage.innerHTML = `${articleImage(slide)}<div class="slide-label">${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</div>`
+    stage.innerHTML = `${articleImage({ ...slide, text: slide.text || bestTitle(carousel) || articleTitle(carousel) })}<div class="slide-label">${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</div>`
     if (isVideoSlide(slide)) {
       // The player column stacks the video and its control bar underneath it;
       // the slide label stays in the stage where the carousel positions it.
@@ -1444,3 +1480,121 @@ document.addEventListener('click', (event) => {
   if (toastLink) { event.preventDefault(); showToast(toastLink.dataset.toast) }
   if (searchOverlay && __echoshiftersSearchVisible && !searchOverlay.contains(event.target)) closeSearch()
 })
+
+// ---- YouTube publishing admin ------------------------------------------------
+// Kept as a small section inside the existing Clerk-gated site. The server-side
+// admin endpoint enforces authorization; this UI never receives OAuth tokens.
+
+function youtubeAdminRecordHTML(record) {
+  const title = safeText(record.title || record.instagram_media_id || 'Reel')
+  const id = safeText(record.instagram_media_id || '')
+  const status = safeText(record.status || 'queued')
+  const privacy = safeText(record.privacy_status || 'private')
+  const youtubeId = record.youtube_video_id ? `<span>YouTube ID: <code>${safeText(record.youtube_video_id)}</code></span>` : ''
+  const error = record.last_error ? `<p class="youtube-admin-error">${safeText(record.last_error)}</p>` : ''
+  const retry = record.status === 'failed' ? `<button class="secondary youtube-admin-retry" type="button" data-media-id="${id}">Retry</button>` : ''
+  const uploaded = record.uploaded_at ? `<span>Uploaded: ${safeText(record.uploaded_at)}</span>` : ''
+  return `<article class="youtube-admin-record"><div><strong>${title}</strong><p><span>Instagram media ID: ${id}</span> · <span>Status: ${status}</span> · <span>Privacy: ${privacy}</span> ${youtubeId} ${uploaded}</p>${error}</div>${retry}</article>`
+}
+
+function youtubeAdminHTML(payload) {
+  const connection = payload.connection || {}
+  const summary = payload.summary || {}
+  const uploaded = payload.uploaded || []
+  const failed = payload.failed || []
+  const queued = payload.queued || []
+  const connected = Boolean(connection.connected)
+  const publishing = Boolean(payload.publishing_enabled)
+  const connectHref = '/.netlify/functions/youtube-connect'
+  const connectionText = connected ? 'Connected' : connection.needs_reconnect ? 'Reconnect required' : 'Not connected'
+  return `<section class="page-view active youtube-admin-page">
+    <a class="back-link" href="#page/articles">← Back to the journal</a>
+    <div class="eyebrow">Admin · Publishing</div>
+    <h1>YouTube<br><em>Reels.</em></h1>
+    <p class="page-lead">Reels detected by the existing Instagram sync are downloaded and uploaded to YouTube as private videos. No image posts or carousels are queued.</p>
+    <div class="youtube-admin-grid">
+      <section class="youtube-admin-card">
+        <div class="eyebrow">Connection</div>
+        <h2>YouTube account</h2>
+        <p class="youtube-admin-status ${connected ? 'is-connected' : ''}">${connectionText}</p>
+        <div class="actions"><a class="primary" href="${connectHref}">${connected ? 'Reconnect YouTube' : 'Connect YouTube'} →</a><button class="secondary" id="youtube-admin-refresh" type="button">Refresh status</button></div>
+        ${connection.needs_reconnect ? '<p class="youtube-admin-note">Google authorization was revoked or expired. Reconnect to resume uploads.</p>' : ''}
+      </section>
+      <section class="youtube-admin-card">
+        <div class="eyebrow">Automatic publishing</div>
+        <h2>${publishing ? 'Enabled' : 'Disabled'}</h2>
+        <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded privately.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>
+        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button></div>
+      </section>
+    </div>
+    <section class="youtube-admin-card youtube-admin-summary"><div class="youtube-admin-stat"><b>${Number(summary.queued) || 0}</b><span>Queued</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploading) || 0}</b><span>Uploading</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploaded) || 0}</b><span>Uploaded</span></div><div class="youtube-admin-stat"><b>${Number(summary.failed) || 0}</b><span>Failed</span></div></section>
+    <section class="youtube-admin-card"><div class="eyebrow">Published</div><h2>Uploaded Reels</h2>${uploaded.length ? uploaded.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No uploaded Reels yet.</p>'}</section>
+    <section class="youtube-admin-card"><div class="eyebrow">Needs attention</div><h2>Failed uploads</h2>${failed.length ? failed.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No failed uploads.</p>'}</section>
+    <section class="youtube-admin-card"><div class="eyebrow">Waiting</div><h2>Queued uploads</h2>${queued.length ? queued.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No queued uploads.</p>'}</section>
+  </section>`
+}
+
+async function fetchYouTubeAdmin() {
+  const response = await fetch('/.netlify/functions/youtube-admin', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+  const payload = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(payload.error || 'Could not load YouTube status.')
+  return payload
+}
+
+function bindYouTubeAdmin() {
+  document.querySelector('#youtube-admin-refresh')?.addEventListener('click', () => renderYouTubeAdminPage())
+  document.querySelectorAll('.youtube-admin-toggle').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true
+      try {
+        const response = await fetch('/.netlify/functions/youtube-admin', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ action: 'set-auto-publish', enabled: button.dataset.enabled === 'true' }),
+        })
+        if (!response.ok) throw new Error('Could not update automatic publishing.')
+        await renderYouTubeAdminPage()
+      } catch (error) {
+        showToast(String(error?.message || error))
+        button.disabled = false
+      }
+    })
+  })
+  document.querySelectorAll('.youtube-admin-retry').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true
+      button.textContent = 'Retrying…'
+      try {
+        const response = await fetch('/.netlify/functions/youtube-admin', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ action: 'retry', media_id: button.dataset.mediaId }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(payload.error || 'Retry failed.')
+        await renderYouTubeAdminPage()
+        showToast('Upload retried.')
+      } catch (error) {
+        showToast(String(error?.message || error))
+        button.disabled = false
+        button.textContent = 'Retry'
+      }
+    })
+  })
+}
+
+async function renderYouTubeAdminPage() {
+  const main = document.querySelector('main')
+  main.innerHTML = `<section class="page-view active"><div class="empty"><div class="empty-mark">✦</div><h3>Loading YouTube publishing…</h3></div></section>`
+  try {
+    const payload = await fetchYouTubeAdmin()
+    main.innerHTML = youtubeAdminHTML(payload)
+    bindYouTubeAdmin()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  } catch (error) {
+    main.innerHTML = `<section class="page-view active"><a class="back-link" href="#page/articles">← Back to the journal</a><div class="eyebrow">Admin · Publishing</div><h1>YouTube<br><em>Reels.</em></h1><p class="page-lead">Could not load YouTube publishing status: ${safeText(String(error?.message || error))}</p><div class="actions"><button class="primary" id="youtube-admin-refresh" type="button">Try again</button></div></section>`
+    document.querySelector('#youtube-admin-refresh')?.addEventListener('click', () => renderYouTubeAdminPage())
+  }
+}

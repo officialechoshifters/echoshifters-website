@@ -1,0 +1,110 @@
+// Protected YouTube admin API.
+//
+// Uses the same authentication pattern as existing admin operations: a Clerk
+// session or the operator IG_SYNC_TOKEN. Responses never include OAuth tokens
+// or client secrets.
+
+import { verifyClerkSession } from './_shared/clerk-verify.mjs'
+import { env, getYouTubeConnection, publicConnectionStatus } from './_shared/youtube-auth.mjs'
+import {
+  publicYouTubeRecord,
+  readYouTubeRecords,
+  readYouTubeSettings,
+  retryYouTubeUpload,
+  saveYouTubeSettings,
+  youtubeRecordsSummary,
+} from './_shared/youtube-publish.mjs'
+
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS })
+}
+
+async function authorized(request, url) {
+  const configuredToken = env('IG_SYNC_TOKEN')
+  const provided = url.searchParams.get('token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (configuredToken && provided && provided === configuredToken) return { ok: true, source: 'operator-token' }
+  const result = await verifyClerkSession(request)
+  return result.ok ? { ...result, source: 'clerk' } : result
+}
+
+function normalizeRecord(record) {
+  const publicRecord = publicYouTubeRecord(record)
+  return {
+    ...publicRecord,
+    instagram_permalink: record.instagram_permalink || '',
+  }
+}
+
+export default async (request) => {
+  const url = new URL(request.url)
+  const auth = await authorized(request, url)
+  if (!auth.ok) return json({ error: 'unauthorized' }, 401)
+
+  const method = request.method || 'GET'
+  if (method === 'GET') {
+    const [connection, settings, records] = await Promise.all([
+      getYouTubeConnection().catch(() => null),
+      readYouTubeSettings().catch(() => ({ autoPublish: false, updated_at: null })),
+      readYouTubeRecords().catch(() => []),
+    ])
+    const publicRecords = records.map(normalizeRecord)
+    return json({
+      ok: true,
+      connection: publicConnectionStatus(connection),
+      publishing_enabled: settings.autoPublish === true,
+      summary: youtubeRecordsSummary(records),
+      records: publicRecords,
+      uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
+      failed: publicRecords.filter((record) => record.status === 'failed'),
+      queued: publicRecords.filter((record) => record.status === 'queued' || record.status === 'uploading'),
+    })
+  }
+
+  if (method !== 'POST') return json({ error: 'method-not-allowed' }, 405)
+
+  let body = {}
+  try {
+    body = await request.json()
+  } catch {
+    return json({ error: 'invalid-json' }, 400)
+  }
+  const action = String(body.action || url.searchParams.get('action') || '').trim()
+
+  if (action === 'set-auto-publish') {
+    const settings = await saveYouTubeSettings({ autoPublish: body.enabled === true })
+    return json({ ok: true, publishing_enabled: settings.autoPublish, settings })
+  }
+
+  if (action === 'retry') {
+    const mediaId = String(body.media_id || body.instagram_media_id || '').trim()
+    if (!mediaId) return json({ error: 'missing-media-id' }, 400)
+    const result = await retryYouTubeUpload(mediaId)
+    if (result.ok) return json({ ok: true, record: normalizeRecord(result.record) })
+    return json({ ok: false, error: result.error || 'Retry failed.', record: result.record ? normalizeRecord(result.record) : null }, result.status || 502)
+  }
+
+  if (action === 'refresh') {
+    // Explicit status refresh is useful for the admin UI; all reads are safe
+    // and never trigger YouTube uploads.
+    const [connection, settings, records] = await Promise.all([
+      getYouTubeConnection().catch(() => null),
+      readYouTubeSettings().catch(() => ({ autoPublish: false, updated_at: null })),
+      readYouTubeRecords().catch(() => []),
+    ])
+    const publicRecords = records.map(normalizeRecord)
+    return json({
+      ok: true,
+      connection: publicConnectionStatus(connection),
+      publishing_enabled: settings.autoPublish === true,
+      summary: youtubeRecordsSummary(records),
+      records: publicRecords,
+      uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
+      failed: publicRecords.filter((record) => record.status === 'failed'),
+      queued: publicRecords.filter((record) => record.status === 'queued' || record.status === 'uploading'),
+    })
+  }
+
+  return json({ error: 'unknown-action' }, 400)
+}
