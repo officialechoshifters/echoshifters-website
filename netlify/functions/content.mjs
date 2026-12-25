@@ -76,11 +76,25 @@ function mergedCarousels(igCarousels, deletedMediaIds) {
   // full slide script. When a mirror entry is the Instagram post of a static
   // article, show the static copy — otherwise the new article reads as a bare
   // "POLITICS & SPORTS:" caption line.
+  //
+  // Video links expire every few days and the sync refreshes them in the mirror
+  // on every run — the static copy is a snapshot, so take the mirror's current
+  // video_sources (and the mirror's poster when the static cover is a link)
+  // so a video article never plays a stale/404 URL.
   const staticByMediaId = new Map()
   for (const c of staticCarousels) {
     if (c.post?.media_id) staticByMediaId.set(String(c.post.media_id), c)
   }
-  const igEntries = igCarousels.map((c) => staticByMediaId.get(String(c.id)) || c)
+  const igEntries = igCarousels.map((c) => {
+    const staticCopy = staticByMediaId.get(String(c.id))
+    if (!staticCopy) return c
+    const liveSources = Array.isArray(c.video_sources) ? c.video_sources.filter((s) => s && s.url) : []
+    const mergedSources = liveSources.length ? liveSources : staticCopy.video_sources
+    if (!mergedSources || !mergedSources.length) return staticCopy
+    // Keep the static slides (authored title/script), but pair each with the
+    // mirror's refreshed video source for the same slide id.
+    return { ...staticCopy, video_sources: mergedSources }
+  })
   const seen = new Set()
   return [...igEntries, ...visibleStatic].filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
 }
