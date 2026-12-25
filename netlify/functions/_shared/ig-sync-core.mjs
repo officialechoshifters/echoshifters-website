@@ -164,17 +164,15 @@ export async function runSync(options = {}) {
   }
   let existingIds = new Set(existing.map((c) => c.id))
 
-  // Prune posts deleted on Instagram. Only entries that came from the IG
-  // sync (ids are the Graph API media ids) are eligible — static carousels
-  // never enter this index. Guarded by `listIsComplete`: if the fetch above
-  // was cut short, deleting would be guessing, so we skip instead.
-  //
-  // A post missing from the list is only treated as deleted when it really is
-  // old (Instagram always lists recent media). A brand-new post that the list
-  // does not contain yet is a delivery lag, not a deletion — dropping it would
-  // hide it until the next full sync and record a tombstone.
+  // The media edge is a RECENT-MEDIA listing, not an account-wide archive.
+  // Older posts can fall out of the edge while still existing on Instagram.
+  // Only prune after an authoritative per-media lookup says the post is gone;
+  // absence from this listing alone is never proof of deletion.
   const FRESH_MS = 6 * 60 * 60 * 1000
   const pruned = []
+  const notListed = []
+  const listedIds = new Set(items.map((item) => String(item.id)))
+  for (const entry of existing) if (!listedIds.has(String(entry.id))) notListed.push(entry)
   let verifiedCount = 0
   const pruneEntry = async (entry) => {
     try {
@@ -190,19 +188,7 @@ export async function runSync(options = {}) {
     await writeIndex(existing)
     await addDeletedMediaIds([entry.id], 'deleted on Instagram')
   }
-  if (listIsComplete) {
-    const currentIds = new Set(items.map((item) => String(item.id)))
-    for (let i = 0; i < existing.length; i++) {
-      if (Date.now() - startedAt > maxMs) break
-      if (currentIds.has(String(existing[i].id))) continue
-      const entry = existing[i]
-      const postedAt = asTimestamp(entry.timestamp)
-      const isFresh = postedAt > 0 && Date.now() - postedAt < FRESH_MS
-      if (isFresh && !force) continue
-      await pruneEntry(entry)
-      i--
-    }
-  }
+
 
   // Deletion check: the media list is the site's only source of truth, and it
   // can briefly lag behind Instagram (a just-deleted post stays listed for a
@@ -213,7 +199,8 @@ export async function runSync(options = {}) {
   // until their stamp is old (see VERIFY_EVERY_MS below).
   const VERIFY_EVERY_MS = 10 * 60 * 1000
   if (listIsComplete && Date.now() - startedAt < maxMs - 1500) {
-    const oldestFirst = existing
+    const oldestFirst = [...new Map([...notListed, ...existing]
+      .map((entry) => [String(entry.id), entry])).values()]
       .filter((entry) => (force ? true : !entry.verified_at || Date.now() - Date.parse(entry.verified_at) > VERIFY_EVERY_MS))
       .sort((a, b) => asTimestamp(a.timestamp) - asTimestamp(b.timestamp))
     let verified = 0
@@ -234,6 +221,8 @@ export async function runSync(options = {}) {
       if (gone) {
         const postedAt = asTimestamp(entry.timestamp)
         const isFresh = postedAt > 0 && Date.now() - postedAt < FRESH_MS
+        // Recent posts can briefly be unavailable during Instagram delivery;
+        // older entries require positive evidence that the Graph object is gone.
         if (!isFresh || force) {
           await pruneEntry(entry)
           touched = true

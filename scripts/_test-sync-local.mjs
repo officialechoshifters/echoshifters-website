@@ -86,7 +86,8 @@ globalThis.fetch = async (url) => {
   if (globalThis.__rateLimit?.() && u.pathname === '/rl-post') return json({ error: { code: 17, message: 'User request limit reached' } }, 400)
   const d = details[id]
   // A post removed on Instagram answers "does not exist" (code 100) even when
-  // it is still in the listing (list lag).
+  // it is still in the listing (list lag). Tests can also hide a media item
+  // from the listing to ensure that absence is not treated as deletion.
   if (hiddenFromApi.has(id)) return json({ error: { code: 100, message: 'Unsupported get request. Object does not exist' } }, 400)
   if (!d) return json({ error: { code: 100, message: `Unsupported get request. Object with ID '${id}' does not exist` } }, 400)
   return json({ id, timestamp: posts.find((p) => p.id === id).timestamp, permalink: `https://instagram.com/p/${id}`, ...d })
@@ -114,13 +115,21 @@ const bigReel = index.find((e) => e.id === 'new-big-reel')
 check('video too large is not copied (poster + IG link instead)', bigReel?.slides?.[0]?.too_large === true && /\.jpe?g$/.test(bigReel?.slides?.[0]?.file || '') && bigReel?.video_sources?.length === 1, JSON.stringify(bigReel?.slides))
 check('no import failures', result.body.failed.length === 0, JSON.stringify(result.body.failed))
 
-// 2. A post that vanished from the listing while fresh is kept (delivery lag).
+// 2. A post missing from the recent-media listing is not automatically deleted.
+// Even `force` must respect the per-media lookup: the post still exists.
 listing = posts.slice(1)
 result = await runSync({ maxMs: 5000 })
 index = await readIndex()
 check('fresh post missing from listing is not pruned', index.some((e) => e.id === 'new-image') && result.body.pruned.length === 0)
 result = await runSync({ maxMs: 5000, force: true })
-check('force prunes what the listing no longer has', !(await readIndex()).some((e) => e.id === 'new-image'))
+check('force preserves a post that still exists on Instagram', (await readIndex()).some((e) => e.id === 'new-image'))
+listing = posts
+// Only an authoritative object lookup confirming deletion may remove a post
+// missing from the list.
+hiddenFromApi = new Set(['new-image'])
+result = await runSync({ maxMs: 5000, force: true })
+check('deleted post missing from the list is pruned after direct lookup', !(await readIndex()).some((e) => e.id === 'new-image') && result.body.pruned.includes('new-image'))
+hiddenFromApi = new Set()
 listing = posts
 
 // 3. An incomplete entry is re-ingested.
@@ -210,18 +219,18 @@ result = await runSync({ maxMs: 5000 })
 check('freshly verified entries are not re-checked', result.body.verified === 0, `verified=${result.body.verified}`)
 
 // 8. A brand-new post (inside the freshness window) that IG's per-post check
-// already says is gone is kept until it is older than the window.
+// already says is gone is kept unless the operator explicitly forces removal.
 for (const e of await readIndex()) delete e.verified_at
 await writeIndex(await readIndex())
 hiddenFromApi = new Set(['new-image'])
 result = await runSync({ maxMs: 5000 })
 index = await readIndex()
 check('fresh post is not removed on a per-post miss', index.some((e) => e.id === 'new-image') && !result.body.pruned.includes('new-image'), `pruned=${JSON.stringify(result.body.pruned)}`)
-// ...but with force (manual sync) it is removed immediately.
+// `force` allows deletion only when that lookup says it is gone.
 for (const e of await readIndex()) delete e.verified_at
 await writeIndex(await readIndex())
 result = await runSync({ maxMs: 5000, force: true })
-check('forced sync removes it immediately', !(await readIndex()).some((e) => e.id === 'new-image'), `pruned=${JSON.stringify(result.body.pruned)}`)
+check('forced sync removes a post confirmed gone', !(await readIndex()).some((e) => e.id === 'new-image'), `pruned=${JSON.stringify(result.body.pruned)}`)
 
 // 9. A non-deletion error (rate limit) never removes a post.
 hiddenFromApi = new Set()
