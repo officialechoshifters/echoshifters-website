@@ -306,6 +306,22 @@ try {
   const quotaRun = await publish.processYouTubeQueue({ force: true })
   const quotaRecord = await store.get('youtube/records/ig-reel-quota', { type: 'json' })
   check('quota exhaustion keeps Reel queued for automatic retry', quotaRun.failed.length === 0 && quotaRecord.status === 'queued' && quotaRecord.retry_count === 0 && quotaRecord.quota_waiting === true && !quotaRecord.youtube_video_id)
+  const quotaStarts = youtubeStarts.length
+  check('quota exhaustion stops the pass instead of retrying every Reel', quotaRun.processed.length === 0 && quotaStarts === 1)
+
+  // A second queued Reel must also stop the pass after the first quota error.
+  resetStore()
+  await publish.saveYouTubeSettings({ autoPublish: true, last_upload_at: null })
+  const quotaA = { ...reel, id: 'ig-quota-a', media_url: 'https://cdn.test/quota-a.mp4', caption: 'Quota A. Done.' }
+  const quotaB = { ...reel, id: 'ig-quota-b', media_url: 'https://cdn.test/quota-b.mp4', caption: 'Quota B. Done.' }
+  for (const item of [quotaA, quotaB]) {
+    mediaByUrl.set(item.media_url, { bytes: new Uint8Array([1, 1, 1]) })
+    mediaByUrl.set(`graph:${item.id}`, item)
+  }
+  await publish.queueReelsFromItems([quotaA, quotaB])
+  nextYouTubeStart = new Response(JSON.stringify({ error: { message: 'The user has exceeded the number of videos they may upload.', errors: [{ reason: 'uploadLimitExceeded' }] } }), { status: 403, headers: { 'content-type': 'application/json' } })
+  const quotaPass = await publish.processYouTubeQueue({ force: true })
+  check('only one quota attempt is made per pass', youtubeStarts.length === 1 && quotaPass.processed.length === 0)
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null

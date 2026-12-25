@@ -537,6 +537,11 @@ export async function processYouTubeQueue(options = {}) {
       break
     } else if (outcome.status === 'failed' && !outcome.skipped) {
       failed.push({ media_id: record.instagram_media_id, error: outcome.error || '' })
+    } else if (outcome.skipped === 'quota-exceeded') {
+      // YouTube's daily upload quota is spent: stop the whole pass instead of
+      // hammering the API with every remaining Reel. The record stays queued
+      // and will be retried automatically after the quota resets.
+      break
     }
   }
   return { ok: true, processed, failed, remaining: Math.max(0, pending.length - processed.length - failed.length), settings }
