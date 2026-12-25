@@ -213,19 +213,21 @@ export async function queueReelsFromItems(items, options = {}) {
   return result
 }
 
+// Netlify Blobs is eventually consistent and has no compare-and-swap. A
+// write-then-read lock check can therefore read back a stale value and reject
+// the lock while leaving the lock record behind for its whole TTL (this is
+// what stalled the queue once). We therefore treat the lock as a best-effort
+// marker and rely on the persistent upload record itself as the duplicate
+// guard: a record already `uploaded` is never uploaded again, and a record
+// already `uploading` is only re-claimed after its lock/claim is stale.
 async function acquireUploadLock(mediaId) {
   if (!youtubePublishTestHooks.openYouTubeLocks) return { acquired: false, reason: 'locked' }
   const key = lockKeyFor(mediaId)
   const existing = await store().get(key, { type: 'json' }).catch(() => null)
   const current = nowMs()
   if (existing?.locked_until && Number(existing.locked_until) > current) return { acquired: false, reason: 'locked' }
-  const lock = { locked_by: `${nowMs()}-${Math.random().toString(36).slice(2)}`, locked_at: current, locked_until: current + LOCK_TTL_MS }
+  const lock = { locked_by: `${current}-${Math.random().toString(36).slice(2)}`, locked_at: current, locked_until: current + LOCK_TTL_MS }
   await store().setJSON(key, lock)
-  // A second read makes the lock conservative if two invocations race. Blobs
-  // has no compare-and-swap primitive, so this is best-effort in addition to
-  // the persistent status record.
-  const check = await store().get(key, { type: 'json' }).catch(() => null)
-  if (!check || check.locked_by !== lock.locked_by) return { acquired: false, reason: 'lock-race' }
   return { acquired: true, key }
 }
 
@@ -543,4 +545,23 @@ export function youtubeRecordsSummary(records = []) {
     uploaded: records.filter((r) => r.status === 'uploaded').length,
     failed: records.filter((r) => r.status === 'failed').length,
   }
+}
+
+// Release upload locks left behind by an interrupted run. Only removes locks
+// that are missing an expiry or whose expiry has already passed unless
+// `includeActive` is set by an authenticated admin action.
+export async function clearStaleYouTubeLocks({ includeActive = false } = {}) {
+  const listed = await store().list({ prefix: LOCK_PREFIX }).catch(() => null)
+  const keys = (listed?.blobs || []).map((blob) => blob.key).filter(Boolean)
+  const now = nowMs()
+  let removed = 0
+  for (const key of keys) {
+    const lock = await store().get(key, { type: 'json' }).catch(() => null)
+    const until = Number(lock?.locked_until) || 0
+    if (includeActive || !until || until <= now) {
+      await store().delete(key).catch(() => {})
+      removed++
+    }
+  }
+  return { total: keys.length, removed }
 }

@@ -1524,7 +1524,8 @@ function youtubeAdminHTML(payload) {
         <div class="eyebrow">Automatic publishing</div>
         <h2>${publishing ? 'Enabled' : 'Disabled'}</h2>
         <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded privately.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>
-        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}</div>
+        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}<button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button></div>
+        ${payload.worker_last_run ? `<p class="youtube-admin-note">Last worker run: ${safeText(payload.worker_last_run.stage || '')} at ${safeText(payload.worker_last_run.at || '')}${payload.worker_last_run.error ? ` — ${safeText(payload.worker_last_run.error)}` : ''}${typeof payload.worker_last_run.processed === 'number' ? ` · processed ${payload.worker_last_run.processed}, failed ${payload.worker_last_run.failed}, remaining ${payload.worker_last_run.remaining}` : ''}</p>` : ''}
       </section>
     </div>
     <section class="youtube-admin-card youtube-admin-summary"><div class="youtube-admin-stat"><b>${Number(summary.queued) || 0}</b><span>Queued</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploading) || 0}</b><span>Uploading</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploaded) || 0}</b><span>Uploaded</span></div><div class="youtube-admin-stat"><b>${Number(summary.failed) || 0}</b><span>Failed</span></div></section>
@@ -1561,6 +1562,27 @@ function bindYouTubeAdmin() {
       showToast(String(error?.message || error))
       button.disabled = false
       button.textContent = 'Publish queued now'
+    }
+  })
+  document.querySelector('.youtube-admin-clear-locks')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    button.textContent = 'Clearing…'
+    try {
+      const response = await fetch('/.netlify/functions/youtube-admin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ action: 'clear-locks', include_active: true }),
+      })
+      if (!response.ok) throw new Error('Could not clear locks.')
+      const result = await response.json().catch(() => ({}))
+      showToast(`Cleared ${result.locks?.removed ?? 0} lock(s).`)
+      await renderYouTubeAdminPage()
+    } catch (error) {
+      showToast(String(error?.message || error))
+      button.disabled = false
+      button.textContent = 'Clear stuck locks'
     }
   })
   document.querySelectorAll('.youtube-admin-toggle').forEach((button) => {

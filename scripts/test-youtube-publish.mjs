@@ -229,6 +229,22 @@ try {
   const privacyRun = await publish.processYouTubeQueue({ force: true })
   const privacyRecord = await store.get('youtube/records/ig-reel-privacy', { type: 'json' })
   check('non-private upload response is treated as failure', privacyRun.failed.length === 1 && privacyRecord.status === 'failed' && privacyRecord.youtube_video_id === '' && privacyRecord.last_error.includes('instead of private'))
+
+  // A stale lock left by an interrupted run must be clearable so the queue
+  // can resume.
+  resetStore()
+  const staleReel = { ...reel, id: 'ig-reel-stale', media_url: 'https://cdn.test/reel-stale.mp4', caption: 'A stale lock is cleared. Done.' }
+  mediaByUrl.set('https://cdn.test/reel-stale.mp4', { bytes: new Uint8Array([6, 6, 6]) })
+  mediaByUrl.set('graph:ig-reel-stale', staleReel)
+  await publish.queueReelsFromItems([staleReel])
+  await store.setJSON('youtube/locks/ig-reel-stale', { locked_by: 'old-run', locked_at: now - 3600_000, locked_until: now - 1 })
+  const lockedResult = await publish.clearStaleYouTubeLocks()
+  check('stale upload locks are cleared', lockedResult.removed === 1)
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/upload-stale' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-test-stale', status: { privacyStatus: 'private' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const staleRun = await publish.processYouTubeQueue({ force: true, maxMs: 5000 })
+  const staleRecord = await store.get('youtube/records/ig-reel-stale', { type: 'json' })
+  check('queue resumes after stale lock is cleared', staleRun.processed.length === 1 && staleRecord.status === 'uploaded' && staleRecord.youtube_video_id === 'yt-test-stale')
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null

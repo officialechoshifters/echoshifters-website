@@ -7,6 +7,7 @@
 import { verifyClerkSession } from './_shared/clerk-verify.mjs'
 import { env, getYouTubeConnection, publicConnectionStatus, youtubeStore } from './_shared/youtube-auth.mjs'
 import {
+  clearStaleYouTubeLocks,
   publicYouTubeRecord,
   readYouTubeRecords,
   readYouTubeSettings,
@@ -129,9 +130,16 @@ export default async (request) => {
   }
 
   if (action === 'publish-now') {
-    // Trigger the background worker without waiting for the 15-minute schedule.
+    // A stale lock left by an interrupted upload would make the worker skip
+    // every record. Clear stale locks before triggering the worker.
+    const locks = await clearStaleYouTubeLocks().catch(() => null)
     const triggered = await triggerPublishingWorker(request)
-    return json({ ok: true, triggered })
+    return json({ ok: true, triggered, locks })
+  }
+
+  if (action === 'clear-locks') {
+    const locks = await clearStaleYouTubeLocks({ includeActive: body.include_active === true }).catch(() => null)
+    return json({ ok: true, locks })
   }
 
   if (action === 'refresh') {
