@@ -5,7 +5,7 @@
 // or client secrets.
 
 import { verifyClerkSession } from './_shared/clerk-verify.mjs'
-import { env, getYouTubeConnection, publicConnectionStatus } from './_shared/youtube-auth.mjs'
+import { env, getYouTubeConnection, publicConnectionStatus, youtubeStore } from './_shared/youtube-auth.mjs'
 import {
   publicYouTubeRecord,
   readYouTubeRecords,
@@ -59,16 +59,18 @@ export default async (request) => {
 
   const method = request.method || 'GET'
   if (method === 'GET') {
-    const [connection, settings, records] = await Promise.all([
+    const [connection, settings, records, worker] = await Promise.all([
       getYouTubeConnection().catch(() => null),
       readYouTubeSettings().catch(() => ({ autoPublish: false, updated_at: null })),
       readYouTubeRecords().catch(() => []),
+      youtubeStore().get('youtube/worker-last-run', { type: 'json' }).catch(() => null),
     ])
     const publicRecords = records.map(normalizeRecord)
     return json({
       ok: true,
       connection: publicConnectionStatus(connection),
       publishing_enabled: settings.autoPublish === true,
+      worker_last_run: worker || null,
       summary: youtubeRecordsSummary(records),
       records: publicRecords,
       uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
