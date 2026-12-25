@@ -15,17 +15,18 @@ import {
 } from './_shared/youtube-auth.mjs'
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
-const REDIRECT_PATH = '/youtube-connected'
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS })
 }
 
 function redirectToResult(params) {
+  // The site is a hash-routed SPA; send the browser to the existing admin
+  // page. Keeping the result marker after the hash avoids a 404 static path.
   return new Response(null, {
     status: 302,
     headers: {
-      location: `https://echoshifters.com${REDIRECT_PATH}?${params.toString()}`,
+      location: `https://echoshifters.com/#page/admin/youtube?${params.toString()}`,
       'cache-control': 'no-store',
     },
   })
@@ -53,7 +54,7 @@ export default async (request) => {
     await saveYouTubeConnection(tokenData, { connected_at: new Date().toISOString() })
     return redirectToResult(new URLSearchParams({ youtube: 'connected' }))
   } catch (error) {
-    if (error?.revoked || error?.providerError === 'invalid_grant') await markYouTubeNeedsReconnect(error).catch(() => {})
+    if (error?.revoked || error?.providerError === 'invalid_grant') await markYouTubeNeedsReconnect(error).catch(() => { })
     return json({ ok: false, error: String(error?.message || 'YouTube authorization failed.') }, error?.status || 500)
   }
 }

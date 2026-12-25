@@ -101,7 +101,7 @@ try {
   const validState = await auth.createOAuthState()
   const validCallback = await callback(new Request(`https://echoshifters.com/.netlify/functions/youtube-callback?code=test-code&state=${validState}`))
   const callbackLocation = validCallback.headers.get('location') || ''
-  check('valid callback redirects without exposing tokens', validCallback.status === 302 && callbackLocation === 'https://echoshifters.com/youtube-connected?youtube=connected' && !callbackLocation.includes('access') && !callbackLocation.includes('refresh'))
+  check('valid callback redirects without exposing tokens', validCallback.status === 302 && callbackLocation === 'https://echoshifters.com/#page/admin/youtube?youtube=connected' && !callbackLocation.includes('access') && !callbackLocation.includes('refresh'))
 
   const stored = await auth.getYouTubeConnection()
   check('refresh token is stored server-side', stored?.refresh_token === 'test-refresh-token' && stored?.source === 'blob')
