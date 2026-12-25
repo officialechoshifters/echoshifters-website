@@ -350,26 +350,22 @@ export async function runSync(options = {}) {
     ...(failed.some((f) => /access token/i.test(f.error)) ? { hint: tokenProblem({ error: { code: 190 } }) } : {}),
   }
 
-  // Reuse this exact in-memory Instagram listing for YouTube queueing. This
-  // avoids a second Instagram API pass, and YouTube failures never affect the
-  // Instagram sync result.
+  // Reuse this exact in-memory Instagram listing to QUEUE eligible Reels.
+  // Uploads themselves run in the background worker: scheduled functions are
+  // capped at ~30s, but downloading a Reel and uploading it to YouTube takes
+  // longer, so doing it inline here would be killed mid-upload.
   if (options.youtubePublish !== false) {
     try {
-      const { runYouTubePublishingPass } = await import('./youtube-publish.mjs')
-      const youtube = await runYouTubePublishingPass({
-        items,
-        deletedIds: await readDeletedMediaIds(),
-        maxMs: options.youtubeMaxMs,
-        force: options.youtubeForce === true,
-      })
-      responseBody.youtube = {
-        processed: youtube.processed || [],
-        failed: youtube.failed || [],
-        remaining: youtube.remaining || 0,
-        skipped: youtube.skipped || '',
+      const { queueReelsFromItems, readYouTubeSettings } = await import('./youtube-publish.mjs')
+      const settings = await readYouTubeSettings()
+      if (settings.autoPublish) {
+        const queued = await queueReelsFromItems(items, { deletedIds: await readDeletedMediaIds() })
+        responseBody.youtube = { queued: queued.queued || [], skipped: queued.skipped || [], errors: queued.errors || [] }
+      } else {
+        responseBody.youtube = { skipped: 'automatic-publishing-disabled', queued: [], errors: [] }
       }
     } catch (error) {
-      responseBody.youtube = { error: String((error && error.message) || error), processed: [], failed: [], remaining: 0 }
+      responseBody.youtube = { error: String((error && error.message) || error), queued: [], errors: [] }
     }
   }
 

@@ -1,12 +1,21 @@
-// Scheduled safety net for the YouTube Reels queue.
+// Scheduled trigger for the YouTube Reels queue.
 //
-// The existing Instagram sync queues eligible Reels using the media listing it
-// already fetched. This separate pass retries queued/failed records after
-// transient failures without adding another Instagram listing call.
+// Netlify scheduled functions are killed after ~30s, which is too short to
+// download a Reel and upload it to YouTube. This function therefore only
+// triggers the background worker, which gets up to 15 minutes.
 
-import { processYouTubeQueue } from './_shared/youtube-publish.mjs'
+import { readYouTubeSettings } from './_shared/youtube-publish.mjs'
 
 export const config = { schedule: '*/15 * * * *' }
+
+async function triggerWorker() {
+  const base = process.env.URL || 'https://echoshifters.com'
+  const response = await fetch(`${base}/.netlify/functions/youtube-publish-background`, {
+    method: 'POST',
+    headers: { 'x-youtube-worker-trigger': process.env.IG_SYNC_TOKEN || '' },
+  })
+  return response.status
+}
 
 export default async (req) => {
   try {
@@ -16,8 +25,23 @@ export default async (req) => {
     return new Response('This function only runs on its schedule.', { status: 403 })
   }
 
-  const result = await processYouTubeQueue({ maxMs: 20000 })
-  return new Response(JSON.stringify(result), {
+  const settings = await readYouTubeSettings().catch(() => ({ autoPublish: false }))
+  if (!settings.autoPublish) {
+    return new Response(JSON.stringify({ ok: true, skipped: 'automatic-publishing-disabled' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    })
+  }
+
+  // Fire the background worker. Background functions acknowledge immediately
+  // and continue running past the scheduled function's timeout.
+  let workerStatus = 0
+  try {
+    workerStatus = await triggerWorker()
+  } catch (error) {
+    console.error(`[youtube-publish-scheduled] failed to trigger worker: ${String((error && error.message) || error)}`)
+  }
+  return new Response(JSON.stringify({ ok: workerStatus >= 200 && workerStatus < 300, triggered: workerStatus }), {
     status: 200,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   })

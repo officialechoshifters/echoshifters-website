@@ -37,6 +37,21 @@ function normalizeRecord(record) {
   }
 }
 
+async function triggerPublishingWorker(request) {
+  const base = new URL(request.url).origin || 'https://echoshifters.com'
+  const secret = env('IG_SYNC_TOKEN') || ''
+  if (!secret) return { triggered: false, error: 'IG_SYNC_TOKEN is not configured.' }
+  try {
+    const response = await fetch(`${base}/.netlify/functions/youtube-publish-background`, {
+      method: 'POST',
+      headers: { 'x-youtube-worker-trigger': secret },
+    })
+    return { triggered: response.status >= 200 && response.status < 300, status: response.status }
+  } catch (error) {
+    return { triggered: false, error: String((error && error.message) || error) }
+  }
+}
+
 export default async (request) => {
   const url = new URL(request.url)
   const auth = await authorized(request, url)
@@ -74,6 +89,10 @@ export default async (request) => {
 
   if (action === 'set-auto-publish') {
     const settings = await saveYouTubeSettings({ autoPublish: body.enabled === true })
+    // Enabling publishing is a good moment to kick the queue: the manual
+    // admin request is short-lived, so the actual upload runs in the
+    // background worker (up to 15 minutes on Netlify).
+    if (settings.autoPublish) await triggerPublishingWorker(request)
     return json({ ok: true, publishing_enabled: settings.autoPublish, settings })
   }
 
@@ -83,6 +102,12 @@ export default async (request) => {
     const result = await retryYouTubeUpload(mediaId)
     if (result.ok) return json({ ok: true, record: normalizeRecord(result.record) })
     return json({ ok: false, error: result.error || 'Retry failed.', record: result.record ? normalizeRecord(result.record) : null }, result.status || 502)
+  }
+
+  if (action === 'publish-now') {
+    // Trigger the background worker without waiting for the 15-minute schedule.
+    const triggered = await triggerPublishingWorker(request)
+    return json({ ok: true, triggered })
   }
 
   if (action === 'refresh') {
