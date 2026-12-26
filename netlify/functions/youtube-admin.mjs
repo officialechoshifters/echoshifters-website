@@ -1,10 +1,12 @@
 // Protected YouTube admin API.
 //
-// Uses the same authentication pattern as existing admin operations: a Clerk
-// session or the operator IG_SYNC_TOKEN. Responses never include OAuth tokens
-// or client secrets.
+// Authorization: the operator IG_SYNC_TOKEN, or an admin-password session token
+// obtained from { action: 'admin-login', password } (ADMIN_PASSWORD env var).
+// A plain Clerk member session is NOT enough — anyone can create a free member
+// account, so the admin page has its own password. Responses never include
+// OAuth tokens or client secrets.
 
-import { verifyClerkSession } from './_shared/clerk-verify.mjs'
+import { authorizeAdmin, checkAdminPassword, issueAdminToken, isAdminConfigured } from './_shared/admin-auth.mjs'
 import { env, getYouTubeConnection, publicConnectionStatus, youtubeStore } from './_shared/youtube-auth.mjs'
 import {
   clearPendingYouTubeRecords,
@@ -21,16 +23,29 @@ import {
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 
+// Brute-force protection for the admin password: a few attempts per IP per
+// window, with a short lockout. Keeps guessing impractical without needing
+// any external storage.
+const loginAttempts = new Map()
+const LOGIN_WINDOW_MS = 10 * 60 * 1000
+const LOGIN_MAX_ATTEMPTS = 8
+function loginRateLimited(ip) {
+  const now = Date.now()
+  const hits = (loginAttempts.get(ip) || []).filter((t) => now - t < LOGIN_WINDOW_MS)
+  hits.push(now)
+  loginAttempts.set(ip, hits)
+  if (loginAttempts.size > 500) loginAttempts.clear()
+  return hits.length > LOGIN_MAX_ATTEMPTS
+}
+
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS })
 }
 
+// The admin password gate: an operator secret (IG_SYNC_TOKEN) or a valid
+// admin-password session token. A plain Clerk member session is not enough.
 async function authorized(request, url) {
-  const configuredToken = env('IG_SYNC_TOKEN')
-  const provided = url.searchParams.get('token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-  if (configuredToken && provided && provided === configuredToken) return { ok: true, source: 'operator-token' }
-  const result = await verifyClerkSession(request)
-  return result.ok ? { ...result, source: 'clerk' } : result
+  return authorizeAdmin(request, url)
 }
 
 function normalizeRecord(record) {
@@ -79,8 +94,23 @@ async function triggerPublishingWorker(request) {
 
 export default async (request) => {
   const url = new URL(request.url)
+
+  // Password login for the admin page. This is the ONLY endpoint that does not
+  // need an existing admin session — it trades ADMIN_PASSWORD for a token.
+  if ((request.method || 'GET') === 'POST') {
+    let loginBody = null
+    try { loginBody = await request.clone().json() } catch { /* not a login request */ }
+    if (loginBody && loginBody.action === 'admin-login') {
+      if (!isAdminConfigured()) return json({ ok: false, error: 'admin_password_not_configured' }, 503)
+      const ip = request.headers.get('x-nf-client-connection-ip') || 'unknown'
+      if (loginRateLimited(ip)) return json({ ok: false, error: 'rate_limited' }, 429)
+      if (!checkAdminPassword(String(loginBody.password || ''))) return json({ ok: false, error: 'wrong_password' }, 401)
+      return json({ ok: true, token: issueAdminToken() })
+    }
+  }
+
   const auth = await authorized(request, url)
-  if (!auth.ok) return json({ error: 'unauthorized' }, 401)
+  if (!auth.ok) return json({ error: auth.reason || 'unauthorized' }, 401)
 
   const method = request.method || 'GET'
   if (method === 'GET') {

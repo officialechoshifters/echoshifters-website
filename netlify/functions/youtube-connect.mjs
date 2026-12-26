@@ -3,8 +3,11 @@
 // The access token and refresh token are only ever handled by Netlify
 // functions. The browser receives a redirect to Google and then lands back on
 // /youtube-connected; no credential is placed in a response body or URL.
+//
+// Authorization: the operator IG_SYNC_TOKEN, or an admin-password session token
+// (?admin_token=…, issued by youtube-admin's admin-login action).
 
-import { verifyClerkSession } from './_shared/clerk-verify.mjs'
+import { authorizeAdmin } from './_shared/admin-auth.mjs'
 import { buildAuthorizationUrl, createOAuthState, env, youtubeOAuthConfig } from './_shared/youtube-auth.mjs'
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -14,10 +17,7 @@ function json(body, status = 200) {
 }
 
 function authorized(request, url) {
-  const configuredToken = env('IG_SYNC_TOKEN')
-  const provided = url.searchParams.get('token') || (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
-  if (configuredToken && provided && provided === configuredToken) return Promise.resolve({ ok: true, source: 'operator-token' })
-  return verifyClerkSession(request).then((result) => (result.ok ? { ...result, source: 'clerk' } : result))
+  return Promise.resolve(authorizeAdmin(request, url))
 }
 
 export default async (request) => {

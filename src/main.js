@@ -68,7 +68,7 @@ document.querySelector('#app').innerHTML = `
     <section id="about" class="section"><div class="about"><h2>A publication for<br><em>the in-between.</em></h2><div class="about-copy"><p>News moves fast, but accuracy shouldn't be compromised. We track breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.</p></div></div></section>
     <section id="articles" class="section"><div class="section-head"><h2>Top<br><em>news.</em></h2><p class="section-intro">The latest stories from the journal.</p></div><div id="carousel-feed" class="carousel-feed" data-feed="home"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way. Sign in to access the journal when it launches.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>
     <section id="topics" class="section"><div class="section-head"><h2>Follow your<br><em>curiosity.</em></h2><p class="section-intro">Explore the subjects that keep us looking closer.</p></div><div class="topics-grid">${['AI','Business','Finance','Politics','Science','Technology'].map((topic, index) => `<a class="topic-card" href="#page/topic/${topicToSlug(topic)}"><span class="topic-number">${String(index + 1).padStart(2, '0')}</span><span>${topic}</span><span class="topic-arrow">↗</span></a>`).join('')}</div></section>
-    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h2 class="home-subheading">Let’s make<br><em>contact.</em></h2><p>Questions, pitches, partnerships, sponsorships — the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p><p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>, or <a href="#page/contact">use the contact form ↗</a>.</p></div></section>
+    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h2 class="home-subheading">Let’s make<br><em>contact.</em></h2><p>Questions, pitches, partnerships, sponsorships — the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p><p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>${copyEmailButtonHTML()}, or <a href="#page/contact">use the contact form ↗</a>.</p></div></section>
     <section id="newsletter" class="section"><div class="newsletter"><div><div class="eyebrow">The biweekly dispatch — coming soon</div><h2>A little light for your inbox, soon.</h2><p>One thoughtful note every two weeks. No noise, no rush, just the good stuff. Signups open when the first issue lands.</p></div><a class="newsletter-cta" id="newsletter-action" href="#page/newsletter">See what's coming →</a></div></section>
   </main>
   <footer class="footer"><div class="footer-top"><a class="logo" href="#home">ECHO<span>S</span>HIFTERS</a><div class="footer-links"><a href="#page/about" data-page="page/about">About Us</a><a href="#page/articles" data-page="page/articles">Articles</a><a href="#page/topics" data-page="page/topics">Topics</a><a href="#page/newsletter" data-page="page/newsletter">Newsletter</a><a href="#page/contact" data-page="page/contact">Get in Touch</a><a href="#page/legal" data-page="page/legal">Legal</a><a href="#home" id="cookie-settings">Cookie settings</a></div></div><div class="copyright">© 2026 ECHOSHIFTERS. Made for the curious.</div></footer>
@@ -136,7 +136,7 @@ function renderHome() {
 }
 
 function renderAboutPage() {
-  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">About</div><h1>A publication for<br><em>the in-between.</em></h1><p class="page-lead">ECHOSHIFTERS brings together writing, thinking, and visual culture for people who find energy in the hours others overlook.</p><div class="value-list"><div class="value-item"><h3>Independent</h3><p>Our own desk selects every story and verifies it against trusted global publishers, with no outside agenda shaping what you read.</p></div><div class="value-item"><h3>Curious</h3><p>We chase the questions behind the headlines, following breaking coverage until the facts hold up.</p></div><div class="value-item"><h3>Visual</h3><p>Every story is told as a visual carousel, pairing sharp imagery with verified context you can absorb in seconds.</p></div></div></section>`
+  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">About</div><h1>A publication for<br><em>the in-between.</em></h1><p class="page-lead">ECHOSHIFTERS brings together writing, thinking, and visual culture for people who find energy in the hours others overlook.</p><div class="value-list"><div class="value-item"><h3>Independent</h3><p>Our own desk selects every story and verifies it against trusted global publishers, with no outside agenda shaping what you read.</p></div><div class="value-item"><h3>Curious</h3><p>We chase the questions behind the headlines, following breaking coverage until the facts hold up.</p></div><div class="value-item"><h3>Visual</h3><p>Every story is told as a visual carousel or video, pairing sharp imagery with verified context you can absorb in seconds.</p></div></div></section>`
 }
 
 // Topics offered on the Topics page. Every story still carries its own topic
@@ -216,7 +216,7 @@ function renderNewsletterPage() {
 function renderContactPage() {
   const startedAt = Date.now()
   document.querySelector('main').innerHTML = `<section class="page-view contact-page"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">Get in touch</div><h1>Let's make<br><em>contact.</em></h1><p class="page-lead">Questions, pitches, partnerships, sponsorships — the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p>
-    <p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a></p>
+    <p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>${copyEmailButtonHTML()}</p>
     <form class="contact-form" id="contact-form" novalidate>
       <div class="contact-field"><label for="contact-name">Name</label><input id="contact-name" name="name" type="text" autocomplete="name" maxlength="120" required placeholder="Your name"><span class="contact-field-error" data-error-for="name" hidden></span></div>
       <div class="contact-field"><label for="contact-email">Email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"><span class="contact-field-error" data-error-for="email" hidden></span></div>
@@ -226,6 +226,54 @@ function renderContactPage() {
     </form></section>`
   bindContactForm(startedAt)
 }
+
+const CONTACT_EMAIL = 'contact@echoshifters.com'
+
+// Small copy-to-clipboard icon button shown next to the contact email address.
+function copyEmailButtonHTML() {
+  return `<button type="button" class="copy-email" data-copy-email="${CONTACT_EMAIL}" aria-label="Copy email address" title="Copy email address"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V5a2 2 0 0 1 2-2h10"></path></svg></button>`
+}
+
+async function copyEmailAddress(button) {
+  const value = button.dataset.copyEmail || CONTACT_EMAIL
+  let copied = false
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value)
+      copied = true
+    }
+  } catch { /* fall back below */ }
+  if (!copied) {
+    // Fallback for browsers/contexts without the async clipboard API.
+    const area = document.createElement('textarea')
+    area.value = value
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+    try { copied = document.execCommand('copy') } catch { copied = false }
+    area.remove()
+  }
+  button.classList.toggle('copied', copied)
+  button.setAttribute('aria-label', copied ? 'Email address copied' : 'Copy email address')
+  button.title = copied ? 'Copied!' : 'Copy email address'
+  clearTimeout(button._copyTimer)
+  button._copyTimer = setTimeout(() => {
+    button.classList.remove('copied')
+    button.setAttribute('aria-label', 'Copy email address')
+    button.title = 'Copy email address'
+  }, 1800)
+  if (copied) showToast('Email address copied')
+  else showToast('Could not copy — the address is ' + value)
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('.copy-email')
+  if (!button) return
+  event.preventDefault()
+  copyEmailAddress(button)
+})
 
 function bindContactForm(startedAt) {
   const form = document.querySelector('#contact-form')
@@ -247,9 +295,20 @@ function bindContactForm(startedAt) {
     status.textContent = text
     status.className = `contact-form-status${kind ? ` ${kind}` : ''}`
   }
-  // Clear a field's error as soon as the visitor edits it again.
+  // Clear a field's error as soon as the visitor edits it again, and keep a
+  // session draft so typed text survives any re-render or reload of the page.
+  const DRAFT_KEY = 'echoshifters-contact-draft'
+  const saveDraft = () => {
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ name: form.elements.name.value, email: form.elements.email.value, message: form.elements.message.value })) } catch { /* storage unavailable */ }
+  }
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null')
+    if (draft && typeof draft === 'object') {
+      for (const field of fields) if (typeof draft[field] === 'string' && form.elements[field]) form.elements[field].value = draft[field]
+    }
+  } catch { /* ignore malformed drafts */ }
   fields.forEach((field) => {
-    form.elements[field]?.addEventListener('input', () => showFieldError(field, ''))
+    form.elements[field]?.addEventListener('input', () => { showFieldError(field, ''); saveDraft() })
   })
   let sending = false
   form.addEventListener('submit', async (event) => {
@@ -282,6 +341,7 @@ function bindContactForm(startedAt) {
       const data = await response.json().catch(() => ({}))
       if (response.ok && data.ok) {
         form.reset()
+        try { sessionStorage.removeItem(DRAFT_KEY) } catch { /* ignore */ }
         setStatus('Thank you — your message has been sent. We will get back to you within two working days.', 'success')
       } else if (data.error === 'invalid_fields' && data.fields) {
         fields.forEach((field) => showFieldError(field, data.fields[field] || ''))
@@ -461,9 +521,194 @@ const LEGAL_PAGES = {
   },
 }
 
+const LEGAL_PAGES_IT = {
+  terms: {
+    title: 'Parte A · <em>Termini di utilizzo</em>',
+    lead: 'Le regole d’uso di ECHOSHIFTERS. Termini chiari, nessun trucco nelle clausole.',
+    updated: 'Ultimo aggiornamento: 20 settembre 2026',
+    body: `
+      <h2>1. Accettazione dei termini</h2>
+      <p>Accedendo o utilizzando ECHOSHIFTERS su <a href="https://echoshifters.com" target="_blank" rel="noopener noreferrer">https://echoshifters.com</a> (il "Servizio"), accetti di essere vincolato dai presenti Termini di utilizzo e dalla nostra <a href="#page/privacy">Informativa sulla privacy</a>. Se non sei d'accordo, ti preghiamo di non accedere al sito né di utilizzare i nostri servizi.</p>
+
+      <h2>2. Il servizio</h2>
+      <p>ECHOSHIFTERS è una pubblicazione curata e indipendente. Seguiamo le notizie di attualità dei principali editori globali, verificando i fatti mentre la storia si evolve, e presentiamo giornalismo verificato sotto forma di carousel visivi.</p>
+
+      <h2>3. Account</h2>
+      <p>Per leggere l'intero giornale è necessario un account gratuito. Sei responsabile di mantenere sicure le tue credenziali e di ogni attività svolta con il tuo account. Devi fornire informazioni accurate al momento della registrazione. Possiamo sospendere o chiudere gli account che violano questi termini.</p>
+
+      <h2>4. Uso consentito</h2>
+      <p>Accetti di non:</p>
+      <ul>
+        <li>Utilizzare il Servizio per qualsiasi scopo illecito</li>
+        <li>Tentare di ottenere un accesso non autorizzato al Servizio, ad altri account o ai nostri sistemi</li>
+        <li>Effettuare scraping, harvesting o estrazione sistematica di contenuti o dati senza autorizzazione scritta</li>
+        <li>Interferire con il funzionamento del Servizio, anche introducendo malware o sovraccaricando l'infrastruttura</li>
+        <li>Impersonare altre persone o misrepresentare la propria affiliazione</li>
+      </ul>
+
+      <h2>5. Proprietà intellettuale</h2>
+      <p>Tutti i contenuti originali di ECHOSHIFTERS, inclusi testi, design, immagini e marchi, sono di proprietà di ECHOSHIFTERS o dei suoi licenzianti e sono protetti da copyright e altre leggi. Non puoi riprodurre, distribuire o creare opere derivate dai nostri contenuti senza autorizzazione. Le storie fanno riferimento a reporting di editori terzi, che resta di proprietà dei rispettivi titolari.</p>
+
+      <h2>6. Esclusione di garanzie</h2>
+      <p>Il Servizio è fornito "così com'è" e "come disponibile", senza garanzie di alcun tipo, esplicite o implicite. Ci impegniamo a verificare i fatti prima della pubblicazione, ma non garantiamo che i contenuti siano completi, accurati o ininterrotti. Nulla di quanto pubblicato su ECHOSHIFTERS costituisce consulenza professionale.</p>
+
+      <h2>7. Limitazione di responsabilità</h2>
+      <p>Nella misura massima consentita dalla legge, ECHOSHIFTERS non sarà responsabile per danni indiretti, incidentali, speciali, consequenziali o punitivi, né per perdita di dati, profitti o avviamento, derivanti dall'uso o dall'impossibilità di usare il Servizio.</p>
+
+      <h2>8. Modifiche al servizio o ai termini</h2>
+      <p>Possiamo modificare o interrompere il Servizio in qualsiasi momento. Possiamo aggiornare i presente termini di tanto in tanto; la data di "Ultimo aggiornamento" indica la versione corrente. L'uso continuato del Servizio dopo la pubblicazione delle modifiche costituisce accettazione dei termini rivisti.</p>
+
+      <h2>9. Contatti</h2>
+      <p>Domande su questi termini? Scrivici a <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p>
+    `,
+  },
+  privacy: {
+    title: 'Parte B · <em>Informativa sulla privacy</em>',
+    lead: 'Come ECHOSHIFTERS raccoglie, utilizza e protegge le sue informazioni.',
+    updated: 'Ultimo aggiornamento: 22 settembre 2026',
+    body: `
+      <h2>1. Introduzione</h2>
+      <p>ECHOSHIFTERS ("noi") gestisce <a href="https://echoshifters.com" target="_blank" rel="noopener noreferrer">https://echoshifters.com</a> (il "Servizio"). La presente Informativa sulla privacy spiega come raccogliamo, utilizziamo, comunichiamo e proteggiamo le tue informazioni quando visiti il nostro sito o utilizzi i nostri servizi.</p>
+      <p>Ti invitiamo a leggere attentamente questa informativa. Se non sei d'accordo con quanto indicato, ti preghiamo di non accedere al sito né di utilizzare i nostri servizi.</p>
+
+      <h2>2. Titolare del trattamento</h2>
+      <p>Il titolare del trattamento dei dati personali trattati tramite il Servizio è ECHOSHIFTERS, una pubblicazione indipendente. Per qualsiasi questione relativa alla privacy — inclusi i diritti descritti nella sezione 7 — scrivi a <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p>
+
+      <h2>3. Informazioni che raccogliamo e perché</h2>
+      <p>Raccogliamo solo ciò che il Servizio utilizza effettivamente:</p>
+      <ul>
+        <li><strong>Dati dell'account (tramite Clerk):</strong> il tuo indirizzo email, il tuo nome se scegli di fornirlo e un identificativo utente generato da Clerk. <em>Perché:</em> per creare il tuo account e permetterti di accedere. <em>Base giuridica:</em> esecuzione di un contratto (Art. 6(1)(b) GDPR) — il giornale per membri è disponibile solo con un account.</li>
+        <li><strong>Iscrizioni alla newsletter (in arrivo):</strong> la newsletter è annunciata sul sito ma le iscrizioni non sono ancora aperte, quindi al momento non vengono raccolti indirizzi email. All'apertura delle iscrizioni raccoglieremo il tuo indirizzo email con il tuo consenso (Art. 6(1)(a) GDPR), confermato con doppio opt-in, e aggiorneremo questa informativa prima del primo invio.</li>
+        <li><strong>Dati analitici (solo con il tuo consenso):</strong> dati di utilizzo pseudonimizzati come pagine viste, area geografica approssimativa e tipo di dispositivo/browser, raccolti da Google Analytics 4. Nessun cookie analitico viene impostato e nessun dato raggiunge Google se non abiliti le statistiche nel banner cookie o nelle impostazioni cookie. <em>Base giuridica:</em> il tuo consenso (Art. 6(1)(a) GDPR).</li>
+        <li><strong>Preferenze locali e archiviazione di sessione:</strong> la tua scelta cookie, le preferenze dell'interfaccia (es. vista del feed) e identificativi di sessione a breve termine memorizzati nel tuo browser tramite localStorage/sessionStorage. Sono strettamente necessari per fornire il servizio richiesto e ricordare le tue scelte.</li>
+        <li><strong>Log del server e di sicurezza:</strong> il nostro provider di hosting (Netlify) elabora i log delle richieste, inclusi gli indirizzi IP, per fornire il sito, proteggere dagli abusi (es. limitazione dei invii dei moduli) e garantire la disponibilità. <em>Base giuridica:</em> legittimo interesse (Art. 6(1)(f) GDPR) alla gestione di un servizio sicuro e affidabile.</li>
+      </ul>
+      <p>Non raccogliamo numeri di telefono, indirizzi postali o dati di pagamento e non vendiamo dati personali. Se in futuro introdurremo pagamenti tramite PayPal, il trattamento sarà gestito da PayPal come titolare indipendente secondo la propria informativa e aggiorneremo questa informativa prima che ciò avvenga.</p>
+
+      <h2>4. Fornitori terzi e trasferimenti internazionali</h2>
+      <p>Ci avvaliamo dei seguenti fornitori:</p>
+      <ul>
+        <li><strong>Clerk</strong> — creazione dell'account, autenticazione e accesso sicuro. Clerk ha sede negli Stati Uniti ed è certificata ai sensi dell'EU–US Data Privacy Framework.</li>
+        <li><strong>Netlify</strong> — hosting, distribuzione dei contenuti, funzioni serverless e archiviazione di dati del servizio come le iscrizioni alla newsletter. Netlify ha sede negli Stati Uniti ed è certificata ai sensi dell'EU–US Data Privacy Framework.</li>
+        <li><strong>Google</strong> — Google Analytics 4 per l'analisi del traffico, caricato solo dopo il consenso ai cookie. Google ha sede negli Stati Uniti.</li>
+        <li><strong>Cloudflare</strong> — distribuzione dei contenuti e sicurezza, ove abilitata. Cloudflare ha sede negli Stati Uniti.</li>
+      </ul>
+      <p>I trasferimenti di dati personali a questi fornitori si basano sull'EU–US Data Privacy Framework e/o sulle Clausole Contrattuali Standard della Commissione europea, a seconda del fornitore. Ciascun fornitore ha la propria informativa sulla privacy che disciplina il trattamento effettuato e, ove richiesto, è vincolato a noi da termini di trattamento dei dati. Non trasferiamo i tuoi dati ad altri destinatari o paesi.</p>
+
+      <h2>5. Cookie e tecnologie simili</h2>
+      <p>Il Servizio utilizza solo due categorie di cookie e archiviazione del browser:</p>
+      <ul>
+        <li><strong>Strettamente necessari (nessun consenso richiesto):</strong> la tua preferenza cookie (localStorage), il cookie di sessione di accesso Clerk e preferenze dell'interfaccia a breve termine. Non possono essere disattivati senza compromettere funzionalità essenziali.</li>
+        <li><strong>Analitici (consenso richiesto):</strong> i cookie di Google Analytics 4 (es. _ga) vengono impostati solo se abiliti le statistiche. Se rifiuti, nessun cookie analitico viene impostato, nessun dato raggiunge Google e gli eventuali cookie analitici preesistenti vengono eliminati.</li>
+      </ul>
+      <p><strong>Le tue scelte.</strong> Quando appare il banner cookie puoi scegliere tra tre opzioni ugualmente evidenti:</p>
+      <ul>
+        <li><strong>Accetta tutti</strong> — consente i cookie analitici;</li>
+        <li><strong>Rifiuta tutti</strong> — nessun cookie analitico viene impostato e nessuno dei tuoi dati è usato per le statistiche;</li>
+        <li><strong>Impostazioni</strong> — apre la finestra delle impostazioni cookie, dove puoi abilitare o disabilitare le statistiche individualmente e salvare la tua selezione per categoria.</li>
+      </ul>
+      <p><strong>Nessun consenso è implicito nella navigazione continuata.</strong> Usare il Servizio, scorrere o chiudere la finestra delle impostazioni senza una scelta non costituisce consenso. Se non hai fatto una scelta, il banner ricompare alla visita successiva e nel frattempo non viene impostato alcun cookie analitico. Il consenso è volontario: ogni parte del Servizio che non richiede statistiche funziona allo stesso modo sia che accetti sia che rifiuti.</p>
+      <p>Attualmente non utilizziamo cookie di marketing o pubblicitari. Puoi modificare o revocare la tua scelta in qualsiasi momento, con lo stesso effetto, tramite il link "Impostazioni cookie" nel footer o eliminando i cookie dalle impostazioni del browser.</p>
+
+      <h2>6. Conservazione dei dati</h2>
+      <ul>
+        <li><strong>Dati dell'account:</strong> conservati finché il tuo account esiste; eliminati entro 30 giorni da una richiesta di cancellazione (vedi sezione 7).</li>
+        <li><strong>Iscrizioni alla newsletter (in arrivo):</strong> nessun indirizzo raccolto finché le iscrizioni sono chiuse. Alla partenza della newsletter, gli indirizzi sono conservati fino alla disiscrizione o alla richiesta di cancellazione e rimossi entro 30 giorni.</li>
+        <li><strong>Dati analitici:</strong> conservati da Google Analytics per un massimo di 14 mesi.</li>
+        <li><strong>Log del server:</strong> conservati dal nostro host per un periodo limitato (di norma fino a 30 giorni) per sicurezza e disponibilità.</li>
+        <li><strong>Registro del consenso cookie:</strong> conservato come prova della tua scelta, per tutta la durata del Servizio.</li>
+      </ul>
+      <p>Se la legge richiede o consente un periodo di conservazione più lungo, conserviamo i dati solo per quel periodo.</p>
+
+      <h2>7. I tuoi diritti</h2>
+      <h3>Diritti ai sensi del GDPR (residenti UE/SEE)</h3>
+      <p>Se risiedi nell'Unione europea o nello Spazio economico europeo, hai i seguenti diritti:</p>
+      <ul>
+        <li><strong>Diritto di accesso:</strong> richiedere l'accesso ai tuoi dati personali</li>
+        <li><strong>Diritto di rettifica:</strong> richiedere la correzione di dati inesatti</li>
+        <li><strong>Diritto alla cancellazione:</strong> richiedere la cancellazione dei tuoi dati personali ("diritto all'oblio")</li>
+        <li><strong>Diritto alla portabilità:</strong> ricevere i tuoi dati in un formato portabile</li>
+        <li><strong>Diritto di opposizione:</strong> opporti al trattamento dei tuoi dati</li>
+        <li><strong>Diritto alla limitazione del trattamento:</strong> richiedere la limitazione del trattamento</li>
+        <li><strong>Diritto di revoca del consenso:</strong> revocare il consenso in qualsiasi momento</li>
+      </ul>
+      <p>Hai inoltre il diritto di proporre reclamo a un'autorità di controllo, in particolare nello Stato membro UE di residenza abituale o di lavoro. Non prendiamo decisioni che ti riguardano basate esclusivamente sul trattamento automatizzato.</p>
+
+      <h3>Diritti ai sensi del CCPA (residenti in California)</h3>
+      <p>Se risiedi in California, hai i seguenti diritti ai sensi del California Consumer Privacy Act:</p>
+      <ul>
+        <li><strong>Diritto di conoscere:</strong> sapere quali informazioni personali sono raccolte e come vengono usate</li>
+        <li><strong>Diritto di cancellazione:</strong> richiedere la cancellazione delle tue informazioni personali</li>
+        <li><strong>Diritto di opt-out:</strong> opporti alla vendita delle tue informazioni personali</li>
+        <li><strong>Diritto alla non discriminazione:</strong> non essere discriminato per aver esercitato i tuoi diritti</li>
+      </ul>
+
+      <h3>Diritti ai sensi del CPRA (residenti in California, diritti rafforzati)</h3>
+      <p>Se risiedi in California, hai i seguenti diritti rafforzati ai sensi del California Privacy Rights Act (in vigore da gennaio 2023):</p>
+      <ul>
+        <li><strong>Diritto di conoscere:</strong> sapere quali informazioni personali sono raccolte, usate, condivise o vendute</li>
+        <li><strong>Diritto di cancellazione:</strong> richiedere la cancellazione delle tue informazioni personali</li>
+        <li><strong>Diritto di correzione:</strong> richiedere la correzione di informazioni personali inesatte</li>
+        <li><strong>Diritto di opt-out di vendita/condivisione:</strong> opporti alla vendita o alla condivisione delle tue informazioni personali</li>
+        <li><strong>Diritto di limitare l'uso di informazioni sensibili:</strong> limitare l'uso e la comunicazione delle informazioni personali sensibili</li>
+        <li><strong>Diritto alla non discriminazione:</strong> non essere discriminato per aver esercitato i tuoi diritti alla privacy</li>
+        <li><strong>Diritto alla portabilità:</strong> ottenere una copia delle tue informazioni personali in un formato portabile</li>
+      </ul>
+      <p><strong>Informazioni personali sensibili:</strong> ai sensi del CPRA, includono numeri di previdenza sociale, numeri di patente, credenziali di accesso, geolocalizzazione precisa, origine razziale/etnica, convinzioni religiose, dati genetici, informazioni sanitarie, vita sessuale o orientamento sessuale e il contenuto di messaggi mail/email/testo.</p>
+
+      <h3>Diritti ai sensi della LGPD (residenti in Brasile)</h3>
+      <p>Se risiedi in Brasile, hai i seguenti diritti ai sensi della LGPD:</p>
+      <ul>
+        <li><strong>Diritto di conferma e accesso:</strong> confermare e accedere ai tuoi dati personali</li>
+        <li><strong>Diritto di correzione:</strong> richiedere la correzione di dati incompleti o inesatti</li>
+        <li><strong>Diritto di anonimizzazione/cancellazione:</strong> richiedere l'anonimizzazione o la cancellazione di dati non necessari</li>
+        <li><strong>Diritto alla portabilità:</strong> trasferire i tuoi dati a un altro fornitore di servizi</li>
+        <li><strong>Diritto all'informazione:</strong> essere informato sulla condivisione di dati con terze parti</li>
+      </ul>
+
+      <h2>Contattaci</h2>
+      <p>Per domande su questa Informativa sulla privacy, contattaci:</p>
+      <ul>
+        <li>Email: <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a></li>
+        <li>Sito web: <a href="https://echoshifters.com" target="_blank" rel="noopener noreferrer">https://echoshifters.com</a></li>
+      </ul>
+
+      <h2>Modifiche a questa informativa</h2>
+      <p>Possiamo aggiornare la presente Informativa di tanto in tanto. Ti informeremo di eventuali modifiche pubblicando la nuova Informativa su questa pagina e aggiornando la data di "Ultimo aggiornamento" in cima.</p>
+      <p>Ti consigliamo di rivedere periodicamente questa Informativa. Le modifiche sono efficaci dal momento della pubblicazione su questa pagina.</p>
+    `,
+  },
+}
+
+const LEGAL_I18N = {
+  en: {
+    pages: LEGAL_PAGES,
+    back: '← Back to home', eyebrow: 'ECHOSHIFTERS / Legal', title: 'Terms &<br><em>privacy.</em>',
+    lead: 'Everything legal, in one place. Part A is the terms of use, Part B is the privacy policy. Each part carries its own last-updated date.',
+  },
+  it: {
+    pages: LEGAL_PAGES_IT,
+    back: '← Torna alla home', eyebrow: 'ECHOSHIFTERS / Note legali', title: 'Termini &<br><em>privacy.</em>',
+    lead: 'Tutto ciò che è legale, in un unico posto. La Parte A contiene i termini di utilizzo, la Parte B l\'informativa sulla privacy. Ogni parte riporta la propria data di ultimo aggiornamento.',
+  },
+}
+let legalLang = localStorage.getItem('echoshifters-legal-lang') === 'it' ? 'it' : 'en'
+
 function renderLegalPage(focusPart) {
-  const parts = Object.entries(LEGAL_PAGES).map(([key, page]) => `<div class="legal-part" id="part-${key}"><h2 class="legal-part-title">${page.title.replace('<br>', ' ')}</h2><p class="legal-updated">${page.updated}</p>${page.body}</div>`).join('')
-  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">ECHOSHIFTERS / Legal</div><h1>Terms &<br><em>privacy.</em></h1><p class="page-lead">Everything legal, in one place. Part A is the terms of use, Part B is the privacy policy. Each part carries its own last-updated date.</p><div class="legal">${parts}</div></section>`
+  const i18n = LEGAL_I18N[legalLang] || LEGAL_I18N.en
+  document.documentElement.lang = legalLang === 'it' ? 'it' : 'en'
+  const parts = Object.entries(i18n.pages).map(([key, page]) => `<div class="legal-part" id="part-${key}"><h2 class="legal-part-title">${page.title.replace('<br>', ' ')}</h2><p class="legal-updated">${page.updated}</p>${page.body}</div>`).join('')
+  const langButton = legalLang === 'it'
+    ? '<button type="button" class="lang-toggle" data-legal-lang="en" aria-label="Switch to English">English</button>'
+    : '<button type="button" class="lang-toggle" data-legal-lang="it" aria-label="Passa all\'italiano">Italiano</button>'
+  document.querySelector('main').innerHTML = `<section class="page-view legal-page"><div class="legal-top"><a class="back-link" href="#home">${i18n.back}</a>${langButton}</div><div class="eyebrow">${i18n.eyebrow}</div><h1>${i18n.title}</h1><p class="page-lead">${i18n.lead}</p><div class="legal">${parts}</div></section>`
+  // The language toggle sits in the top-right corner of the legal page and
+  // switches the whole page between English and Italian.
+  document.querySelector('.legal-page .lang-toggle')?.addEventListener('click', (event) => {
+    legalLang = event.currentTarget.dataset.legalLang === 'en' ? 'en' : 'it'
+    localStorage.setItem('echoshifters-legal-lang', legalLang)
+    renderLegalPage()
+  })
   window.scrollTo({ top: 0, behavior: 'smooth' })
   const target = focusPart && document.getElementById(`part-${focusPart}`)
   if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
@@ -514,15 +759,24 @@ function setPageMeta(title, description) {
 function handleRoute() {
   const hash = location.hash || '#home'
   markActiveNav(hash)
+  // The legal page is the only page with a language toggle; everywhere else
+  // the document stays in English.
+  if (!hash.startsWith('#page/legal') && !hash.startsWith('#page/terms') && !hash.startsWith('#page/privacy')) document.documentElement.lang = 'en'
   if (hash === '#home' || hash === '#') {
     setPageMeta(`ECHOSHIFTERS — Ideas After Dark | Independent Curated Journal`, 'ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.')
     renderHome()
     return
   }
+  // The admin page has its own password gate (ADMIN_PASSWORD on the server),
+  // so it does not depend on a member account. Any visitor who opens the link
+  // without a valid admin session only sees the password prompt.
+  if (hash === '#page/admin/youtube' || hash.startsWith('#page/admin/youtube?')) {
+    setPageMeta(`YouTube Publishing${SEO_TITLE_SUFFIX}`, 'Connect YouTube, control automatic Reel publishing, and review uploads.')
+    return renderYouTubeAdminPage()
+  }
   // Everything below this line requires an account: articles, topics, stories.
   if (!hasAccount()) {
     setPageMeta(`Members Area${SEO_TITLE_SUFFIX}`, 'For members of ECHOSHIFTERS: sign in or create a free account to read the full journal, follow topics, and search every story.')
-    if (hash === '#page/admin/youtube') return renderLockedPage('The YouTube publishing controls')
     if (hash.startsWith('#article/')) return renderLockedPage('That story')
     if (hash === '#page/articles') return renderLockedPage('The journal')
     if (hash === '#page/topics') return renderLockedPage('The topic index')
@@ -533,7 +787,6 @@ function handleRoute() {
     return
   }
   const key = hash.slice(1)
-  if (key === 'page/admin/youtube') { setPageMeta(`YouTube Publishing${SEO_TITLE_SUFFIX}`, 'Connect YouTube, control automatic Reel publishing, and review uploads.'); return renderYouTubeAdminPage() }
   if (key === 'page/about') { setPageMeta(`About${SEO_TITLE_SUFFIX}`, 'Learn about ECHOSHIFTERS: an independent publication that tracks breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.'); return renderAboutPage() }
   if (key === 'page/topics') { setPageMeta(`Topics${SEO_TITLE_SUFFIX}`, 'Browse every ECHOSHIFTERS topic, from AI and Business to Finance, Politics, Science, and Technology, and open its index of articles.'); return renderTopicsPage() }
   if (key.startsWith('page/topic/')) {
@@ -1532,7 +1785,7 @@ async function openArticle(id) {
   const title = bestTitle(carousel) || articleTitle(carousel)
   const caption = displayText(await getCaption(carousel))
   setPageMeta(`${title}${SEO_TITLE_SUFFIX}`, caption.replace(/\s+/g, ' ').trim().slice(0, 155) || `A story from the ECHOSHIFTERS journal: ${title}.`)
-  document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div></div><div class="story-layout"><aside class="caption-panel"><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><div class="story-frame"><div class="story-stage"></div><span class="slide-label" id="story-indicator" aria-live="polite"></span></div></div></div></div></section>`
+  document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div></div><div class="story-layout"><aside class="caption-panel"><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><div class="story-frame"><div class="story-stage"></div>${slides.length > 1 ? '<button class="carousel-control prev" type="button" aria-label="Previous slide">←</button><button class="carousel-control next" type="button" aria-label="Next slide">→</button>' : ''}<span class="slide-label" id="story-indicator" aria-live="polite"></span></div></div></div></div></section>`
   activeStory = { id: carousel.id, slides, index: 0 }
   const stage = document.querySelector('.story-stage')
   const indicator = document.querySelector('#story-indicator')
@@ -1577,8 +1830,10 @@ async function openArticle(id) {
     }
     preloadAdjacentSlides(slides, activeStory.index)
   }
-  // Slides still advance with the keyboard arrows and touch swipes; the visible
-  // arrow buttons, the slide counter and the hint line are gone.
+  // Slides advance with the visible arrow buttons (posts with more than one
+  // slide), the keyboard arrows and touch swipes.
+  document.querySelector('.article-detail .carousel-control.prev')?.addEventListener('click', () => goToStory(-1))
+  document.querySelector('.article-detail .carousel-control.next')?.addEventListener('click', () => goToStory(1))
   bindStorySwipe(stage, (dir) => goToStory(dir))
   activeStory.render()
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -1723,7 +1978,24 @@ function showToast(message) {
 }
 
 renderAuth()
-loadClerk().then((loadedClerk) => { if (loadedClerk) { renderAuth(); loadedClerk.addListener(({ user }) => { if (user) closeAuth(); renderAuth(); handleRoute() }) } })
+loadClerk().then((loadedClerk) => {
+  if (!loadedClerk) return
+  renderAuth()
+  // Clerk fires this listener on EVERY session update (token refresh, focus,
+  // tab visibility, …), not only on sign-in/sign-out. Re-routing on every
+  // fire re-rendered the current page and wiped whatever the visitor was
+  // typing (e.g. the contact form, which is public and used while signed
+  // out). Only re-route when the signed-in identity actually changed.
+  let lastUserId = loadedClerk.user?.id || null
+  loadedClerk.addListener(({ user }) => {
+    if (user) closeAuth()
+    renderAuth()
+    const userId = user?.id || null
+    if (userId === lastUserId) return
+    lastUserId = userId
+    handleRoute()
+  })
+})
 authTabs.forEach((tab) => tab.addEventListener('click', () => setAuthMode(tab.dataset.mode)))
 document.querySelector('#close-auth').onclick = closeAuth
 modal.onclick = (event) => { if (event.target === modal) closeAuth() }
@@ -1771,7 +2043,7 @@ function youtubeAdminHTML(payload) {
   const queued = payload.queued || []
   const connected = Boolean(connection.connected)
   const publishing = Boolean(payload.publishing_enabled)
-  const connectHref = '/.netlify/functions/youtube-connect'
+  const connectHref = `/.netlify/functions/youtube-connect?admin_token=${encodeURIComponent(adminToken())}`
   const connectionText = connected ? 'Connected' : connection.needs_reconnect ? 'Reconnect required' : 'Not connected'
   return `<section class="page-view active youtube-admin-page">
     <a class="back-link" href="#page/articles">← Back to the journal</a>
@@ -1801,9 +2073,92 @@ function youtubeAdminHTML(payload) {
   </section>`
 }
 
-async function fetchYouTubeAdmin() {
-  const response = await fetch('/.netlify/functions/youtube-admin', { credentials: 'same-origin', headers: { accept: 'application/json' } })
+// ---- Admin password gate (YouTube publishing admin page) --------------------
+// The admin page is protected by a password (ADMIN_PASSWORD on the server).
+// The server answers { action: 'admin-login', password } with a short-lived
+// session token, kept in sessionStorage and sent with every admin request.
+const ADMIN_TOKEN_KEY = 'echoshifters-admin-token'
+function adminToken() {
+  try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '' } catch { return '' }
+}
+function setAdminToken(token) {
+  try { token ? sessionStorage.setItem(ADMIN_TOKEN_KEY, token) : sessionStorage.removeItem(ADMIN_TOKEN_KEY) } catch { /* ignore */ }
+}
+function clearAdminToken() { setAdminToken('') }
+
+// Every admin call goes through here so the session token is attached.
+async function adminFetch(url, options = {}) {
+  const token = adminToken()
+  const headers = { accept: 'application/json', ...(options.headers || {}) }
+  if (token) headers['x-admin-token'] = token
+  return fetch(url, { ...options, credentials: 'same-origin', headers })
+}
+
+async function adminLogin(password) {
+  const response = await adminFetch('/.netlify/functions/youtube-admin', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({ action: 'admin-login', password }),
+  })
   const payload = await response.json().catch(() => ({}))
+  if (response.ok && payload.ok && payload.token) {
+    setAdminToken(payload.token)
+    return { ok: true }
+  }
+  return { ok: false, error: payload.error || 'wrong_password' }
+}
+
+function adminGateHTML(message = '') {
+  return `<section class="page-view active youtube-admin-page">
+    <a class="back-link" href="#home">← Back to home</a>
+    <div class="eyebrow">Admin · Publishing</div>
+    <h1>Admin<br><em>access.</em></h1>
+    <p class="page-lead">This page is password-protected. Enter the admin password to manage YouTube publishing.</p>
+    <form class="contact-form admin-login-form" id="admin-login-form" novalidate>
+      <div class="contact-field"><label for="admin-password">Admin password</label><input id="admin-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter the admin password"><span class="contact-field-error" id="admin-login-error" role="alert" ${message ? '' : 'hidden'}>${safeText(message)}</span></div>
+      <div class="contact-form-actions"><button class="primary" type="submit" id="admin-login-submit">Unlock admin →</button></div>
+    </form></section>`
+}
+
+function renderAdminGate(message = '') {
+  const main = document.querySelector('main')
+  main.innerHTML = adminGateHTML(message)
+  const form = document.querySelector('#admin-login-form')
+  const submit = document.querySelector('#admin-login-submit')
+  if (!form) return
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const password = form.elements.password.value
+    const errorEl = document.querySelector('#admin-login-error')
+    if (!password) {
+      if (errorEl) { errorEl.textContent = 'Please enter the admin password.'; errorEl.hidden = false }
+      form.elements.password.focus()
+      return
+    }
+    submit.disabled = true
+    submit.textContent = 'Checking…'
+    const result = await adminLogin(password)
+    submit.disabled = false
+    submit.textContent = 'Unlock admin →'
+    if (result.ok) {
+      renderYouTubeAdminPage()
+      return
+    }
+    const messages = {
+      wrong_password: 'Wrong password. Please try again.',
+      rate_limited: 'Too many attempts. Please wait a few minutes and try again.',
+      admin_password_not_configured: 'Admin access is not configured on the server (ADMIN_PASSWORD is missing).',
+    }
+    if (errorEl) { errorEl.textContent = messages[result.error] || 'Could not verify the password.'; errorEl.hidden = false }
+    form.elements.password.select()
+  })
+}
+
+async function fetchYouTubeAdmin() {
+  const response = await adminFetch('/.netlify/functions/youtube-admin', { headers: { accept: 'application/json' } })
+  const payload = await response.json().catch(() => ({}))
+  if (response.status === 401) { clearAdminToken(); const err = new Error('admin-password-required'); err.needLogin = true; throw err }
   if (!response.ok) throw new Error(payload.error || 'Could not load YouTube status.')
   return payload
 }
@@ -1815,7 +2170,7 @@ function bindYouTubeAdmin() {
     button.disabled = true
     button.textContent = 'Starting…'
     try {
-      const response = await fetch('/.netlify/functions/youtube-admin', {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1835,7 +2190,7 @@ function bindYouTubeAdmin() {
     button.disabled = true
     button.textContent = 'Resetting…'
     try {
-      const response = await fetch('/.netlify/functions/youtube-admin', {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1856,7 +2211,7 @@ function bindYouTubeAdmin() {
     button.disabled = true
     button.textContent = 'Clearing…'
     try {
-      const response = await fetch('/.netlify/functions/youtube-admin', {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1878,7 +2233,7 @@ function bindYouTubeAdmin() {
     button.disabled = true
     button.textContent = 'Deleting…'
     try {
-      const response = await fetch('/.netlify/functions/youtube-admin', {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1899,7 +2254,7 @@ function bindYouTubeAdmin() {
     button.disabled = true
     button.textContent = 'Clearing…'
     try {
-      const response = await fetch('/.netlify/functions/youtube-admin', {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1919,7 +2274,7 @@ function bindYouTubeAdmin() {
     button.addEventListener('click', async () => {
       button.disabled = true
       try {
-        const response = await fetch('/.netlify/functions/youtube-admin', {
+        const response = await adminFetch('/.netlify/functions/youtube-admin', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1938,7 +2293,7 @@ function bindYouTubeAdmin() {
       button.disabled = true
       button.textContent = 'Retrying…'
       try {
-        const response = await fetch('/.netlify/functions/youtube-admin', {
+        const response = await adminFetch('/.netlify/functions/youtube-admin', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -1959,6 +2314,8 @@ function bindYouTubeAdmin() {
 
 async function renderYouTubeAdminPage() {
   const main = document.querySelector('main')
+  // An admin-password session is required before anything else is loaded.
+  if (!adminToken()) { renderAdminGate(); return }
   main.innerHTML = `<section class="page-view active"><div class="empty"><div class="empty-mark">✦</div><h3>Loading YouTube publishing…</h3></div></section>`
   try {
     const payload = await fetchYouTubeAdmin()
@@ -1966,6 +2323,7 @@ async function renderYouTubeAdminPage() {
     bindYouTubeAdmin()
     window.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (error) {
+    if (error?.needLogin) { renderAdminGate(); return }
     main.innerHTML = `<section class="page-view active"><a class="back-link" href="#page/articles">← Back to the journal</a><div class="eyebrow">Admin · Publishing</div><h1>YouTube<br><em>Reels.</em></h1><p class="page-lead">Could not load YouTube publishing status: ${safeText(String(error?.message || error))}</p><div class="actions"><button class="primary" id="youtube-admin-refresh" type="button">Try again</button></div></section>`
     document.querySelector('#youtube-admin-refresh')?.addEventListener('click', () => renderYouTubeAdminPage())
   }
