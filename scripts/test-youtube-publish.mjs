@@ -345,13 +345,15 @@ try {
   nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/retry' } })
   nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-retry-a', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
   const retrySlot1 = await publish.processYouTubeQueue({ force: true })
-  check('quota-failed Reel retries automatically after 30 minutes', retrySlot1.processed.length === 1 && retrySlot1.processed[0].media_id === 'ig-retry-a')
+  check('quota-failed Reel retries automatically after 30 minutes', retrySlot1.processed.length === 1 && ['ig-retry-a', 'ig-retry-b'].includes(retrySlot1.processed[0].media_id))
   check('automatic retry uploads public', youtubeStarts.at(-1).body.status.privacyStatus === 'public')
+  const firstId = retrySlot1.processed[0].media_id
+  const secondId = firstId === 'ig-retry-a' ? 'ig-retry-b' : 'ig-retry-a'
 
   now += 30 * 60 * 1000
   nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-retry-b', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
   const retrySlot2 = await publish.processYouTubeQueue({ force: true })
-  check('next failed Reel uploads in the next 30-minute slot', retrySlot2.processed.length === 1 && retrySlot2.processed[0].media_id === 'ig-retry-b')
+  check('next failed Reel uploads in the next 30-minute slot', retrySlot2.processed.length === 1 && retrySlot2.processed[0].media_id === secondId)
 
   // A regular (non-quota) failure also closes the 30-minute window and retries
   // automatically at the next slot.

@@ -15,7 +15,6 @@ import {
 const STORE_NAME = 'echoshifters-carousels'
 const SETTINGS_KEY = 'youtube/settings'
 const LOCK_PREFIX = 'youtube/locks/'
-const UPLOAD_RETRY_LIMIT = 5
 const TITLE_MAX_LENGTH = 100
 const DESCRIPTION_MAX_LENGTH = 5000
 const LOCK_TTL_MS = 15 * 60 * 1000
@@ -359,9 +358,9 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
   }
 }
 
-function retryDelayMs(record) {
-  const attempts = Math.max(1, Number(record.retry_count) || 0)
-  return Math.min(60 * 60 * 1000, 60 * 1000 * 2 ** Math.min(6, attempts - 1))
+// Failed uploads are retried on the same 30-minute cadence as successful ones.
+function retryDelayMs() {
+  return UPLOAD_SPACING_MS
 }
 
 async function processOneRecord(record, options = {}) {
@@ -371,9 +370,9 @@ async function processOneRecord(record, options = {}) {
   if (current.status === 'failed' && current.next_retry_at && asTimestamp(current.next_retry_at) > nowMs() && !options.force) {
     return { status: 'failed', skipped: 'retry-backoff' }
   }
-  const maxRetries = options.maxRetries ?? UPLOAD_RETRY_LIMIT
-  if (current.status === 'failed' && Number(current.retry_count) >= maxRetries && !options.force) return { status: 'failed', skipped: 'retry-limit' }
-
+  // Failed uploads keep retrying on the 30-minute cadence; they are not
+  // permanently stranded by a retry limit. The pacing window still ensures at
+  // most one attempt per 30 minutes.
   const lock = await acquireUploadLock(mediaId)
   if (!lock.acquired) return { status: current.status || 'queued', skipped: lock.reason || 'locked' }
 
@@ -389,6 +388,7 @@ async function processOneRecord(record, options = {}) {
       status: 'uploading',
       attempts: (Number(working.attempts) || 0) + 1,
       last_error: '',
+      last_attempt_at: new Date(nowMs()).toISOString(),
       started_at: new Date(nowMs()).toISOString(),
     })
 
@@ -491,15 +491,16 @@ async function processOneRecord(record, options = {}) {
     }
     const retryable = error?.retryable !== false
     const retryCount = (Number(working.retry_count) || 0) + 1
-    const delay = retryDelayMs({ ...working, retry_count: retryCount })
-    const limit = options.maxRetries ?? UPLOAD_RETRY_LIMIT
+    const delay = retryDelayMs()
     const failed = await writeRecord({
       ...working,
       status: 'failed',
-      retry_count: retryable ? retryCount : limit,
+      retry_count: retryCount,
       permanent_failure: !retryable,
       last_error: String(error?.message || error || 'YouTube upload failed.').slice(0, 500),
-      next_retry_at: retryable && retryCount < limit ? new Date(nowMs() + delay).toISOString() : '',
+      // Every failure is retried at the next 30-minute slot (non-retryable
+      // errors simply keep failing and are visible in the admin list).
+      next_retry_at: new Date(nowMs() + delay).toISOString(),
     })
     if (error?.revoked || error?.status === 401) await markYouTubeNeedsReconnect(error).catch(() => {})
     return { status: 'failed', error: failed.last_error, record: failed }
@@ -515,7 +516,18 @@ export async function processYouTubeQueue(options = {}) {
   if (!settings.autoPublish && !options.force) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
   const itemById = new Map((options.items || []).map((item) => [String(item.id), item]))
   const records = await readYouTubeRecords()
-  const pending = records.filter((record) => record.status === 'queued' || record.status === 'failed' || record.status === 'uploading')
+  // Rotate: never-attempted Reels first, then the ones attempted longest ago.
+  // This stops one permanently failing Reel from blocking the whole queue on
+  // every 30-minute slot.
+  const pending = records
+    .filter((record) => record.status === 'queued' || record.status === 'failed' || record.status === 'uploading')
+    .sort((a, b) => {
+      const at = asTimestamp(a.last_attempt_at || '')
+      const bt = asTimestamp(b.last_attempt_at || '')
+      if (!at && bt) return -1
+      if (at && !bt) return 1
+      return at - bt
+    })
   const processed = []
   const failed = []
 
