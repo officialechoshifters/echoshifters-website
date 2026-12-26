@@ -13,6 +13,10 @@ const OAUTH_STATE_PREFIX = 'config/youtube-oauth-state/'
 const STATE_TTL_MS = 10 * 60 * 1000
 
 export const YOUTUBE_UPLOAD_SCOPE = 'https://www.googleapis.com/auth/youtube.upload'
+// Full YouTube scope is needed to delete/manage uploaded videos. Connecting
+// requests both: upload alone cannot delete.
+export const YOUTUBE_DELETE_SCOPE = 'https://www.googleapis.com/auth/youtube'
+export const YOUTUBE_OAUTH_SCOPES = `${YOUTUBE_UPLOAD_SCOPE} ${YOUTUBE_DELETE_SCOPE}`
 
 export function env(key) {
   return process.env[key] || ''
@@ -48,7 +52,7 @@ export function buildAuthorizationUrl(options = {}) {
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: 'code',
-    scope: YOUTUBE_UPLOAD_SCOPE,
+    scope: YOUTUBE_OAUTH_SCOPES,
     access_type: 'offline',
     include_granted_scopes: 'true',
     prompt: 'consent',
@@ -121,7 +125,7 @@ export async function saveYouTubeConnection(tokenData, metadata = {}) {
     access_token: tokenData.access_token || existing?.access_token || '',
     refresh_token: tokenData.refresh_token || existing?.refresh_token || '',
     token_type: tokenData.token_type || existing?.token_type || 'Bearer',
-    scope: tokenData.scope || existing?.scope || YOUTUBE_UPLOAD_SCOPE,
+    scope: tokenData.scope || existing?.scope || YOUTUBE_OAUTH_SCOPES,
     expires_in: Number(tokenData.expires_in) || existing?.expires_in || 0,
     obtained_at: new Date().toISOString(),
     needs_reconnect: false,
@@ -162,7 +166,7 @@ export async function refreshYouTubeAccessToken(connection) {
       ...existing,
       access_token: data.access_token,
       token_type: data.token_type || existing.token_type || 'Bearer',
-      scope: data.scope || existing.scope || YOUTUBE_UPLOAD_SCOPE,
+      scope: data.scope || existing.scope || YOUTUBE_OAUTH_SCOPES,
       expires_in: Number(data.expires_in) || existing.expires_in || 0,
       obtained_at: new Date().toISOString(),
       needs_reconnect: false,
@@ -220,7 +224,7 @@ export function publicConnectionStatus(connection) {
     needs_reconnect: Boolean(connection.needs_reconnect),
     source: connection.source || null,
     token_type: connection.token_type || 'Bearer',
-    scope: connection.scope || YOUTUBE_UPLOAD_SCOPE,
+    scope: connection.scope || YOUTUBE_OAUTH_SCOPES,
     obtained_at: connection.obtained_at || null,
     expires_in: Number(connection.expires_in) || null,
   }

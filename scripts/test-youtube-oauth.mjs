@@ -72,7 +72,7 @@ try {
   const startUrl = new URL(start.url)
   check('authorization URL uses Google endpoint', startUrl.origin === 'https://accounts.google.com' && startUrl.pathname === '/o/oauth2/v2/auth')
   check('authorization URL uses exact registered redirect URI', startUrl.searchParams.get('redirect_uri') === 'https://echoshifters.com/.netlify/functions/youtube-callback')
-  check('authorization URL requests upload scope', startUrl.searchParams.get('scope') === auth.YOUTUBE_UPLOAD_SCOPE)
+  check('authorization URL requests upload and delete scopes', startUrl.searchParams.get('scope') === auth.YOUTUBE_OAUTH_SCOPES && startUrl.searchParams.get('scope').includes(auth.YOUTUBE_UPLOAD_SCOPE) && startUrl.searchParams.get('scope').includes(auth.YOUTUBE_DELETE_SCOPE))
   check('authorization URL requests offline access', startUrl.searchParams.get('access_type') === 'offline')
 
   // The connect function requires an authenticated caller; use Clerk's unauthenticated behavior

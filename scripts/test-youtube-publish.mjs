@@ -376,6 +376,49 @@ try {
   const regularRetry = await publish.processYouTubeQueue({ force: true })
   const regularRecord = await store.get('youtube/records/ig-regular-fail', { type: 'json' })
   check('failed Reel retries automatically at the next 30-minute slot', regularRetry.failed.length + regularRetry.processed.length >= 1 && regularRecord.last_error !== undefined)
+
+  // Clear pending records removes queued/failed/uploading but keeps uploaded.
+  resetStore()
+  const keepReel = { ...reel, id: 'ig-keep', media_url: 'https://cdn.test/keep.mp4', caption: 'Keep uploaded. Done.' }
+  const dropReel = { ...reel, id: 'ig-drop', media_url: 'https://cdn.test/drop.mp4', caption: 'Drop queued. Done.' }
+  for (const item of [keepReel, dropReel]) {
+    mediaByUrl.set(item.media_url, { bytes: new Uint8Array([9, 9, 9]) })
+    mediaByUrl.set(`graph:${item.id}`, item)
+  }
+  await publish.queueReelsFromItems([keepReel])
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/keep' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-keep', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  await publish.processYouTubeQueue({ force: true, ignoreSpacing: true })
+  await publish.queueReelsFromItems([dropReel])
+  const removed = await publish.clearPendingYouTubeRecords()
+  const remaining = await publish.readYouTubeRecords()
+  check('clearPendingYouTubeRecords removes pending but keeps uploaded', removed === 1 && remaining.length === 1 && remaining[0].instagram_media_id === 'ig-keep' && remaining[0].status === 'uploaded')
+
+  // Delete calls YouTube DELETE for each uploaded video and removes its record.
+  resetStore()
+  const delReel = { ...reel, id: 'ig-del', media_url: 'https://cdn.test/del.mp4', caption: 'Delete me. Done.' }
+  mediaByUrl.set('https://cdn.test/del.mp4', { bytes: new Uint8Array([1, 1, 1]) })
+  mediaByUrl.set('graph:ig-del', delReel)
+  await publish.queueReelsFromItems([delReel])
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/del' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-del-1', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  await publish.processYouTubeQueue({ force: true, ignoreSpacing: true })
+  let deleteCalls = []
+  const baseFetch = globalThis.fetch
+  globalThis.fetch = async (input, init = {}) => {
+    if (String(input).startsWith('https://www.googleapis.com/youtube/v3/videos?id=')) {
+      deleteCalls.push({ url: String(input), method: init.method, auth: init.headers.authorization })
+      return new Response(null, { status: 204 })
+    }
+    return baseFetch(input, init)
+  }
+  try {
+    const del = await publish.deleteAllUploadedYouTubeVideos({ accessToken: 'delete-token' })
+    check('deleteAllUploadedYouTubeVideos calls DELETE with the video ID', deleteCalls.length === 1 && deleteCalls[0].method === 'DELETE' && deleteCalls[0].url === 'https://www.googleapis.com/youtube/v3/videos?id=yt-del-1')
+    check('deleted video record is removed', del.deleted.length === 1 && (await publish.readYouTubeRecords()).length === 0)
+  } finally {
+    globalThis.fetch = baseFetch
+  }
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null

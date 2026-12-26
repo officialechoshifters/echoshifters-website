@@ -7,7 +7,9 @@
 import { verifyClerkSession } from './_shared/clerk-verify.mjs'
 import { env, getYouTubeConnection, publicConnectionStatus, youtubeStore } from './_shared/youtube-auth.mjs'
 import {
+  clearPendingYouTubeRecords,
   clearStaleYouTubeLocks,
+  deleteAllUploadedYouTubeVideos,
   publicYouTubeRecord,
   readYouTubeRecords,
   readYouTubeSettings,
@@ -156,6 +158,25 @@ export default async (request) => {
   if (action === 'clear-locks') {
     const locks = await clearStaleYouTubeLocks({ includeActive: body.include_active === true }).catch(() => null)
     return json({ ok: true, locks })
+  }
+
+  if (action === 'clear-queue') {
+    // Stop everything pending: remove queued/failed/uploading records so the
+    // scheduled worker has nothing to pick up. Uploaded records are untouched.
+    const removed = await clearPendingYouTubeRecords().catch(() => 0)
+    const locks = await clearStaleYouTubeLocks({ includeActive: true }).catch(() => null)
+    return json({ ok: true, removed, locks })
+  }
+
+  if (action === 'delete-uploaded') {
+    // Delete every uploaded YouTube video and its record. Requires a delete-
+    // capable OAuth scope; if the stored token is upload-only the API explains.
+    try {
+      const result = await deleteAllUploadedYouTubeVideos()
+      return json({ ok: result.failed.length === 0, ...result })
+    } catch (error) {
+      return json({ ok: false, error: String(error?.message || error) }, 502)
+    }
   }
 
   if (action === 'refresh') {

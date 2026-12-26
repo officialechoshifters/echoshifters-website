@@ -653,3 +653,57 @@ export async function resetFailedYouTubeRecords() {
   }
   return reset
 }
+
+// Remove all pending (queued/failed/uploading) records so nothing is picked up
+// by the scheduled worker. Uploaded records are left untouched for deletion.
+export async function clearPendingYouTubeRecords() {
+  const records = await readYouTubeRecords()
+  let removed = 0
+  for (const record of records) {
+    if (record.status === 'uploaded') continue
+    await store().delete(keyFor(record.instagram_media_id)).catch(() => {})
+    removed++
+  }
+  return removed
+}
+
+// Delete a video from the connected YouTube channel. Requires an OAuth token
+// with a delete-capable scope (youtube / youtube.force-ssl), not upload-only.
+export async function deleteYouTubeVideo(videoId, accessToken) {
+  const id = String(videoId || '').trim()
+  if (!id) throw new Error('Missing YouTube video ID.')
+  const token = accessToken || await getAccessTokenForUpload()
+  const response = await fetch(`https://www.googleapis.com/youtube/v3/videos?id=${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { authorization: `Bearer ${token}` },
+  })
+  if (response.status === 404) return { videoId: id, deleted: true, alreadyGone: true }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(`YouTube delete failed (${response.status})${body?.error?.message ? `: ${body.error.message}` : ''}.`)
+    error.status = response.status
+    error.insufficientScope = response.status === 403 && /insufficient|scope|permission/i.test(JSON.stringify(body || {}))
+    throw error
+  }
+  return { videoId: id, deleted: true }
+}
+
+// Delete every uploaded YouTube video recorded in Blobs and remove its record.
+export async function deleteAllUploadedYouTubeVideos(options = {}) {
+  const { getValidYouTubeAccessToken } = await import('./youtube-auth.mjs')
+  const accessToken = options.accessToken || (await getValidYouTubeAccessToken()).accessToken
+  const records = await readYouTubeRecords()
+  const uploaded = records.filter((record) => record.status === 'uploaded' && record.youtube_video_id)
+  const deleted = []
+  const failed = []
+  for (const record of uploaded) {
+    try {
+      await deleteYouTubeVideo(record.youtube_video_id, accessToken)
+      deleted.push({ instagram_media_id: record.instagram_media_id, youtube_video_id: record.youtube_video_id })
+      await store().delete(keyFor(record.instagram_media_id)).catch(() => {})
+    } catch (error) {
+      failed.push({ instagram_media_id: record.instagram_media_id, youtube_video_id: record.youtube_video_id, error: String(error?.message || error), insufficientScope: Boolean(error?.insufficientScope) })
+    }
+  }
+  return { deleted, failed, total: uploaded.length }
+}
