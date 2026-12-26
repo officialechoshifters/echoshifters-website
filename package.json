@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/generate-seo-assets.mjs",
     "build": "vite build && node scripts/strip-dist-text.mjs",
     "preview": "vite preview",
     "deploy": "node deploy.mjs",

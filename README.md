@@ -238,3 +238,29 @@ callback URL `https://echoshifters.com/.netlify/functions/ig-webhook`; set
   locally, not globally).
 - **Local development:** `netlify dev` serves the site and the functions
   locally so you can test the sync against your real Instagram account.
+## Contact form (Get in Touch page)
+
+The Get in Touch page (`#page/contact`) has a public enquiry form (Name, Email,
+Message) that posts to the Netlify Function `netlify/functions/contact.mjs`
+(path `/contact`). The address `contact@echoshifters.com` is always visible on
+the page; the form is an addition, not a replacement.
+
+Delivery needs **one** email provider configured as environment variables in
+Netlify (Site configuration → Environment variables). The first provider whose
+key is set is used:
+
+| Provider | Required variable | Optional variables |
+| --- | --- | --- |
+| Resend | `RESEND_API_KEY` | `RESEND_FROM` (verified sender, e.g. `ECHOSHIFTERS <hello@echoshifters.com>`), `CONTACT_TO` (default `contact@echoshifters.com`) |
+| Brevo | `BREVO_API_KEY` | `BREVO_FROM`, `CONTACT_TO` |
+| MailerSend | `MAILERSEND_API_TOKEN` | `MAILERSEND_FROM`, `CONTACT_TO` |
+
+Until a provider is configured the form answers honestly with “the contact
+form is not available right now — email us directly”; the submission is still
+stored in Netlify Blobs (`contact/submissions` in the `echoshifters-carousels`
+store) so no message is lost, and the function log says which variable is
+missing.
+
+Spam/abuse protection: hidden honeypot field, submit-timing trap, server-side
+validation and length caps, and a per-IP rate limit (5 messages / 10 minutes,
+15 s minimum gap).

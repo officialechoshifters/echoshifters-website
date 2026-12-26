@@ -207,10 +207,16 @@ export function mediaUrlFor(key) {
 // Video slides are the exception: when the file is the Instagram poster rather
 // than a copied video (`source: 'instagram'`), the entry is complete as long as
 // the poster landed — re-downloading the video on every run would never succeed.
-export function mediaEntryIsComplete(entry) {
+//
+// `expectedSlides` (optional) is the number of media items Instagram currently
+// reports for the post. A carousel that was imported before its full album was
+// read (or whose album grew) then reads as incomplete and is re-ingested, so
+// the number of slides on the site always matches Instagram.
+export function mediaEntryIsComplete(entry, expectedSlides) {
   const slides = Array.isArray(entry?.slides) ? entry.slides : []
   if (!slides.length) return false
   if (Number(entry?.missing_slides) > 0) return false
+  if (Number(expectedSlides) > 0 && slides.length !== Number(expectedSlides)) return false
   if (!slides.every((slide) => slide && slide.file)) return false
   return true
 }
@@ -286,14 +292,47 @@ export async function ingestFile(url, key, contentType, options = {}) {
   return mediaUrlFor(key)
 }
 
+// Reads every page of an Instagram edge (`{data, paging}`). The media list and
+// the children edge are cursor-paginated: a single request returns at most
+// `limit` items and silently drops the rest, so a carousel album with more
+// children than one page holds (or an account with more posts than one media
+// page) would otherwise be imported partially. Stops on a missing/unchanged
+// cursor so a looping API can never hang the sync.
+//
+// Returns `{ data, complete }` — `complete` is false when the loop hit `maxItems`
+// (the list is then known to be truncated and must not be used for deletions).
+export async function fetchAllPages(firstUrl, maxItems = 2000) {
+  const all = []
+  let url = firstUrl
+  let complete = true
+  const seenCursors = new Set()
+  for (;;) {
+    const response = await fetch(url)
+    const data = await response.json()
+    if (!response.ok || data.error) {
+      throw new Error(`Graph API error: ${JSON.stringify(data.error || data)}`)
+    }
+    if (Array.isArray(data.data)) all.push(...data.data)
+    if (all.length >= maxItems) { complete = false; break }
+    const next = data.paging?.next
+    const cursor = data.paging?.cursors?.after || ''
+    // A page without a next URL, without a cursor, or repeating a cursor we
+    // already followed is the last page (or a broken loop — stop either way).
+    if (!next || !cursor || seenCursors.has(cursor)) break
+    seenCursors.add(cursor)
+    url = next
+  }
+  return { data: all, complete }
+}
+
 // Fetches one media object (with children for carousel albums) from the
 // Instagram Graph API.
 //
 // `children` is requested as a nested field: a CAROUSEL_ALBUM has no media_url
 // of its own, so the album's slides only come back through this expansion. The
-// separate /children edge is still called as a fallback (it is unpaginated at
-// Instagram's 10-slide album limit), but the nested form is what the docs
-// guarantee.
+// separate /children edge is still called as a fallback, but it IS paginated
+// on the Graph API (default page size ~25), so every page is read here — a
+// single call would silently truncate a long album.
 export async function fetchIgMedia(mediaId, token) {
   const fields = ['id', 'caption', 'media_type', 'media_url', 'timestamp', 'permalink', 'thumbnail_url']
   const params = new URLSearchParams({ fields: fields.join(','), access_token: token })
@@ -303,11 +342,17 @@ export async function fetchIgMedia(mediaId, token) {
     throw new Error(`Graph API error for ${mediaId}: ${JSON.stringify(data.error || data)}`)
   }
   if (data.media_type === 'CAROUSEL_ALBUM') {
-    const childrenParams = new URLSearchParams({ fields: 'media_type,media_url,thumbnail_url,id', access_token: token })
-    const childrenResponse = await fetch(`https://graph.instagram.com/${mediaId}/children?${childrenParams}`)
-    const childrenData = await childrenResponse.json()
-    if (childrenResponse.ok && Array.isArray(childrenData.data)) {
-      data.children = childrenData.data.filter((child) => child.media_url)
+    const childrenParams = new URLSearchParams({ fields: 'media_type,media_url,thumbnail_url,id', limit: '50', access_token: token })
+    try {
+      const childrenUrl = `https://graph.instagram.com/${mediaId}/children?${childrenParams}`
+      const { data: children } = await fetchAllPages(childrenUrl, 200)
+      // Instagram's children edge returns children in album order; keep only
+      // entries that actually carry media (a child can come back without a
+      // media_url when its link has expired).
+      const withMedia = children.filter((child) => child.media_url || child.thumbnail_url)
+      if (withMedia.length) data.children = withMedia
+    } catch {
+      /* fall through to the nested expansion below */
     }
     if (!Array.isArray(data.children) || !data.children.length) {
       // Fallback: nested expansion, in case the children edge is unavailable.
@@ -317,7 +362,7 @@ export async function fetchIgMedia(mediaId, token) {
       })
       const nested = await fetch(`https://graph.instagram.com/${mediaId}?${nestedParams}`).then((r) => r.json())
       const list = Array.isArray(nested.children) ? nested.children : nested.children?.data
-      if (Array.isArray(list)) data.children = list.filter((child) => child.media_url)
+      if (Array.isArray(list)) data.children = list.filter((child) => child.media_url || child.thumbnail_url)
     }
   }
   return data

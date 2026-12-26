@@ -1,0 +1,30 @@
+{
+  "name": "ECHOSHIFTERS",
+  "short_name": "ECHOSHIFTERS",
+  "description": "ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d0d",
+  "theme_color": "#0b0d0d",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon-48.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

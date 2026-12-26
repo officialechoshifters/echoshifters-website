@@ -68,7 +68,7 @@ document.querySelector('#app').innerHTML = `
     <section id="about" class="section"><div class="about"><h2>A publication for<br><em>the in-between.</em></h2><div class="about-copy"><p>News moves fast, but accuracy shouldn't be compromised. We track breaking coverage across trusted global publishers, cross-verifying facts as stories unfold.</p></div></div></section>
     <section id="articles" class="section"><div class="section-head"><h2>Top<br><em>news.</em></h2><p class="section-intro">The latest stories from the journal.</p></div><div id="carousel-feed" class="carousel-feed" data-feed="home"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way. Sign in to access the journal when it launches.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>
     <section id="topics" class="section"><div class="section-head"><h2>Follow your<br><em>curiosity.</em></h2><p class="section-intro">Explore the subjects that keep us looking closer.</p></div><div class="topics-grid">${['AI','Business','Finance','Politics','Science','Technology'].map((topic, index) => `<a class="topic-card" href="#page/topic/${topicToSlug(topic)}"><span class="topic-number">${String(index + 1).padStart(2, '0')}</span><span>${topic}</span><span class="topic-arrow">↗</span></a>`).join('')}</div></section>
-    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h2 class="home-subheading">Let’s make<br><em>contact.</em></h2><p>The ECHOSHIFTERS contact desk is being prepared. Final contact details and an enquiry form will be added here.</p><a class="primary" href="mailto:contact@echoshifters.com">Contact us →</a><p class="contact-fallback">Or write to <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p></div></section>
+    <section id="contact" class="section"><div class="subhero"><div class="eyebrow">Get in touch</div><h2 class="home-subheading">Let’s make<br><em>contact.</em></h2><p>Questions, pitches, partnerships, sponsorships — the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p><p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>, or <a href="#page/contact">use the contact form ↗</a>.</p></div></section>
     <section id="newsletter" class="section"><div class="newsletter"><div><div class="eyebrow">The biweekly dispatch — coming soon</div><h2>A little light for your inbox, soon.</h2><p>One thoughtful note every two weeks. No noise, no rush, just the good stuff. Signups open when the first issue lands.</p></div><a class="newsletter-cta" id="newsletter-action" href="#page/newsletter">See what's coming →</a></div></section>
   </main>
   <footer class="footer"><div class="footer-top"><a class="logo" href="#home">ECHO<span>S</span>HIFTERS</a><div class="footer-links"><a href="#page/about" data-page="page/about">About Us</a><a href="#page/articles" data-page="page/articles">Articles</a><a href="#page/topics" data-page="page/topics">Topics</a><a href="#page/newsletter" data-page="page/newsletter">Newsletter</a><a href="#page/contact" data-page="page/contact">Get in Touch</a><a href="#page/legal" data-page="page/legal">Legal</a><a href="#home" id="cookie-settings">Cookie settings</a></div></div><div class="copyright">© 2026 ECHOSHIFTERS. Made for the curious.</div></footer>
@@ -136,7 +136,7 @@ function renderHome() {
 }
 
 function renderAboutPage() {
-  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">About</div><h1>A publication for<br><em>the in-between.</em></h1><p class="page-lead">ECHOSHIFTERS brings together writing, thinking, and visual culture for people who find energy in the hours others overlook.</p><div class="stat-row"><div class="stat"><b>2026</b><span>Established</span></div><div class="stat"><b>01</b><span>Biweekly dispatch</span></div><div class="stat"><b>10+</b><span>Stories published</span></div></div><div class="value-list"><div class="value-item"><h3>Independent</h3><p>Our own desk selects every story and verifies it against trusted global publishers, with no outside agenda shaping what you read.</p></div><div class="value-item"><h3>Curious</h3><p>We chase the questions behind the headlines, following breaking coverage until the facts hold up.</p></div><div class="value-item"><h3>Visual</h3><p>Every story is told as a visual carousel, pairing sharp imagery with verified context you can absorb in seconds.</p></div></div></section>`
+  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">About</div><h1>A publication for<br><em>the in-between.</em></h1><p class="page-lead">ECHOSHIFTERS brings together writing, thinking, and visual culture for people who find energy in the hours others overlook.</p><div class="value-list"><div class="value-item"><h3>Independent</h3><p>Our own desk selects every story and verifies it against trusted global publishers, with no outside agenda shaping what you read.</p></div><div class="value-item"><h3>Curious</h3><p>We chase the questions behind the headlines, following breaking coverage until the facts hold up.</p></div><div class="value-item"><h3>Visual</h3><p>Every story is told as a visual carousel, pairing sharp imagery with verified context you can absorb in seconds.</p></div></div></section>`
 }
 
 // Topics offered on the Topics page. Every story still carries its own topic
@@ -214,14 +214,92 @@ function renderNewsletterPage() {
     '</section>'
 }
 function renderContactPage() {
-  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">Get in touch</div><h1>Let's make<br><em>contact.</em></h1><p class="page-lead">Questions, pitches, partnerships,  sponsorships the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p><div class="actions"><a class="primary" id="contact-mail" href="mailto:contact@echoshifters.com?subject=Website%20enquiry">Contact us →</a></div><p class="contact-fallback" id="contact-fallback" hidden>If your mail app did not open, write to <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a>.</p></section>`
-  // A mailto link depends on a handler being registered in the OS. Safari on
-  // macOS silently does nothing when none is (or when the default handler is a
-  // browser), while Chrome on Windows opens the webmail. So reveal the address
-  // itself — that always works, on every device.
-  const fallback = document.querySelector('#contact-fallback')
-  document.querySelector('#contact-mail')?.addEventListener('click', () => {
-    setTimeout(() => { if (fallback) fallback.hidden = false }, 800)
+  const startedAt = Date.now()
+  document.querySelector('main').innerHTML = `<section class="page-view contact-page"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">Get in touch</div><h1>Let's make<br><em>contact.</em></h1><p class="page-lead">Questions, pitches, partnerships, sponsorships — the ECHOSHIFTERS desk reads everything. Write to us and we will get back within two working days.</p>
+    <p class="contact-email-line">Email us at <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a></p>
+    <form class="contact-form" id="contact-form" novalidate>
+      <div class="contact-field"><label for="contact-name">Name</label><input id="contact-name" name="name" type="text" autocomplete="name" maxlength="120" required placeholder="Your name"><span class="contact-field-error" data-error-for="name" hidden></span></div>
+      <div class="contact-field"><label for="contact-email">Email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"><span class="contact-field-error" data-error-for="email" hidden></span></div>
+      <div class="contact-field"><label for="contact-message">Message</label><textarea id="contact-message" name="message" rows="7" maxlength="5000" required placeholder="Write your message…"></textarea><span class="contact-field-error" data-error-for="message" hidden></span></div>
+      <div class="contact-hp" aria-hidden="true"><label for="contact-website">Leave this field empty</label><input id="contact-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="contact-form-actions"><button class="primary" type="submit" id="contact-submit">Send message →</button><span class="contact-form-status" id="contact-status" role="status" aria-live="polite"></span></div>
+    </form></section>`
+  bindContactForm(startedAt)
+}
+
+function bindContactForm(startedAt) {
+  const form = document.querySelector('#contact-form')
+  if (!form) return
+  const status = form.querySelector('#contact-status')
+  const submit = form.querySelector('#contact-submit')
+  const fields = ['name', 'email', 'message']
+  const showFieldError = (field, message) => {
+    const el = form.querySelector(`[data-error-for="${field}"]`)
+    if (el) {
+      el.textContent = message || ''
+      el.hidden = !message
+    }
+    const input = form.elements[field]
+    if (input) input.setAttribute('aria-invalid', message ? 'true' : 'false')
+  }
+  const setStatus = (text, kind = '') => {
+    if (!status) return
+    status.textContent = text
+    status.className = `contact-form-status${kind ? ` ${kind}` : ''}`
+  }
+  // Clear a field's error as soon as the visitor edits it again.
+  fields.forEach((field) => {
+    form.elements[field]?.addEventListener('input', () => showFieldError(field, ''))
+  })
+  let sending = false
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    if (sending) return // prevent accidental double submits
+    const name = form.elements.name.value.trim()
+    const email = form.elements.email.value.trim()
+    const message = form.elements.message.value.trim()
+    const errors = {}
+    if (!name) errors.name = 'Please enter your name.'
+    if (!email) errors.email = 'Please enter your email address.'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) errors.email = 'Please enter a valid email address.'
+    if (!message) errors.message = 'Please write a message.'
+    fields.forEach((field) => showFieldError(field, errors[field] || ''))
+    if (Object.keys(errors).length) {
+      setStatus('Please fix the highlighted fields.', 'error')
+      form.elements[Object.keys(errors)[0]]?.focus()
+      return
+    }
+    sending = true
+    submit.disabled = true
+    submit.textContent = 'Sending…'
+    setStatus('', '')
+    try {
+      const response = await fetch('/contact', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ name, email, message, website: form.elements.website.value, elapsed: Date.now() - startedAt }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (response.ok && data.ok) {
+        form.reset()
+        setStatus('Thank you — your message has been sent. We will get back to you within two working days.', 'success')
+      } else if (data.error === 'invalid_fields' && data.fields) {
+        fields.forEach((field) => showFieldError(field, data.fields[field] || ''))
+        setStatus('Please fix the highlighted fields.', 'error')
+      } else if (data.error === 'rate_limited') {
+        setStatus('Too many messages in a short time. Please wait a few minutes and try again.', 'error')
+      } else if (data.error === 'email_not_configured') {
+        setStatus('The contact form is not available right now. Please email us directly at contact@echoshifters.com.', 'error')
+      } else {
+        setStatus('Sorry, your message could not be sent. Please try again, or email us directly at contact@echoshifters.com.', 'error')
+      }
+    } catch {
+      setStatus('Sorry, your message could not be sent. Please check your connection and try again, or email us directly at contact@echoshifters.com.', 'error')
+    } finally {
+      sending = false
+      submit.disabled = false
+      submit.textContent = 'Send message →'
+    }
   })
 }
 
@@ -393,7 +471,7 @@ function renderLegalPage(focusPart) {
 
 function renderArticlesPage() {
   if (!hasAccount()) return renderLockedPage('The journal')
-  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">The journal</div><h1>Top<br><em>news.</em></h1><p class="page-lead">The latest stories from the journal, each one a carousel of frames with the full caption underneath.</p>${pageSearchHTML()}${feedToggleHTML()}<div id="viewable-feed" class="carousel-feed" data-feed="view"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>`
+  document.querySelector('main').innerHTML = `<section class="page-view"><a class="back-link" href="#home">← Back to home</a><div class="eyebrow">The journal</div><h1>Top<br><em>news.</em></h1><p class="page-lead">The latest stories from the journal, featuring a mix of videos and image carousels, each accompanied by its full caption.</p>${pageSearchHTML()}${feedToggleHTML()}<div id="viewable-feed" class="carousel-feed" data-feed="view"><div class="empty"><div class="empty-mark">✦</div><h3>Loading the journal…</h3></div></div><div class="empty" id="article-empty" hidden><div class="empty-mark">✦</div><h3>No articles yet.</h3><p>Our first stories are on their way.</p><button class="primary" id="article-auth">Sign in to the journal →</button></div></section>`
   bindHomeButtons()
   bindFeedToggle()
   bindPageSearch()
@@ -469,7 +547,7 @@ function handleRoute() {
   if (key === 'page/legal') { setPageMeta(`Legal, Terms & Privacy${SEO_TITLE_SUFFIX}`, 'Everything legal, in one place: the ECHOSHIFTERS terms of use and privacy policy, each with its own last-updated date.'); return renderLegalPage() }
   if (key === 'page/terms') { setPageMeta(`Terms of Use${SEO_TITLE_SUFFIX}`, 'The terms of use for ECHOSHIFTERS.'); return renderLegalPage('terms') }
   if (key === 'page/privacy') { setPageMeta(`Privacy Policy${SEO_TITLE_SUFFIX}`, 'How ECHOSHIFTERS collects, uses, and safeguards your information.'); return renderLegalPage('privacy') }
-  if (key === 'page/articles') { setPageMeta(`The Journal${SEO_TITLE_SUFFIX}`, 'The latest stories from the ECHOSHIFTERS journal, each one a carousel of frames with the full caption underneath.'); return renderArticlesPage() }
+  if (key === 'page/articles') { setPageMeta(`The Journal${SEO_TITLE_SUFFIX}`, 'The latest stories from the journal, featuring a mix of videos and image carousels, each accompanied by its full caption.'); return renderArticlesPage() }
   // A bare fragment (#contact, #about) — legacy links, shared URLs, or a
   // hand-typed hash. Send it to the real page instead of dumping the visitor
   // on the homepage with no explanation.
@@ -510,7 +588,7 @@ function mediaUrl(file) {
 }
 
 function articleTitle(carousel) {
-  return displayText(carousel.slides?.find((slide) => slide.id === 'title_text')?.text) || `The late story · ${carousel.id}`
+  return displayText(carousel.slides?.find((slide) => slide.id === 'title_text')?.text)?.trim() || `The late story · ${carousel.id}`
 }
 
 // Category prefixes like "AUTOMOTIVE STORIES:", "TECH & MEDIA:" or "RISKY
@@ -521,17 +599,125 @@ function displayText(value) {
   return String(value ?? '').replace(CATEGORY_PREFIX_RE, '')
 }
 
+// Titles should stay short enough to fit on one or two lines (about 52
+// characters). A long title is cut at a natural break — the end of its first
+// sentence, or a clause boundary — so it reads as a complete phrase and never
+// ends on a dangling word like "from", "of" or "while".
+const TITLE_MAX_LENGTH = 60
+// Words a sentence cannot end on (the title would dangle): articles,
+// prepositions, conjunctions, auxiliaries.
+const TITLE_WEAK_END = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'to', 'for', 'with', 'by', 'from', 'at', 'as', 'and', 'or', 'but', 'that', 'than', 'into', 'over', 'after', 'before', 'while', 'when', 'where', 'which', 'who', 'whose', 'what', 'if', 'about', 'against', 'between', 'through', 'during', 'without', 'within', 'upon', 'toward', 'towards', 'is', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had', 'its', 'their', 'his', 'her', 'our', 'your', 'this', 'these', 'those', 'not', 'no', 'more', 'most', 'will', 'would', 'can', 'could', 'should', 'may', 'might', 'despite', 'amid', 'unlike', 'every', 'all', 'some', 'any'])
+// Function words inside a phrase: a clause ("South Korea rolled out AI for
+// All") has several of these, a bare label ("Same order") has none.
+const TITLE_CLAUSE_GLUE_RE = /\b(?:of|to|in|on|for|with|by|from|at|that|which|who|as|is|are|was|were|has|have|had|will|would|can|could|might|not|its|their|his|her|our|your|into|over|after|before|between|through|than)\b/i
+// A verb somewhere in a phrase, to tell a clause ("Dark Energy Survey finds
+// flaws") from a noun phrase ("... in human spaceflight").
+const TITLE_HAS_VERB_RE = /\b(?:is|are|was|were|has|have|had|can|could|will|would|aims|aimed|seems|seemed|found|find|finds|shows|show|showed|says|said|made|make|makes|took|take|takes|keeps|kept|lost|lose|loses|gets|got|became|become|becomes|built|holds|hold|means|known|calls|called|leads|led|saw|seen|sees|grows|grew|links|linked|rolled|rolls|cuts|drops|dropped|rises|rose|falls|fell|wants|wanted|uses|used|helps|helped|turns|turned|adds|added|warns|warned|reveals|revealed|plans|planned|launches|launched|faces|faced|claims|claimed|tracks|tracked|captures|captured|brings|brought|sets|puts|runs|ran|fails|failed|works|worked|creates|created|changes|changed|stays|stayed|asks|asked|tells|told|tries|tried|needs|needed|offers|offered|opens|opened|closes|closed|starts|started|ends|ended|wins|won|lives|lived|dies|died|comes|came|goes|went|looks|looked|feels|felt|believes|thinks|thought|knows|knew|reports|reported|stands|stood|sits|sat|lies|carries|carried|draws|drew|sends|sent|buys|bought|sells|sold|pays|paid|costs|hit|hits|beats|beat|breaks|broke|spends|spent|writes|wrote|reads|read|speaks|spoke|walks|walked|moves|moved|stops|stopped|begins|began|continues|continued|remains|remained|appears|appeared|includes|included|requires|required|allows|allowed|prevents|prevented|reduces|reduced|increases|increased|protects|protected|threatens|threatened|kills|killed|saves|saved|plan|plans|found|finds|launched|unveiled|rolled|proposed|called|dismantled|requires|needs)\b/i
+// Punctuation that ends a list item or a heading, not a clause.
+const TITLE_LIST_END_RE = /(?:\band|or|,)$|\.{3}$/i
+
+function shortenTitle(raw) {
+  const clean = (s) => s.replace(/[\s,;:\-–—]+$/, '').trim()
+  const wordsOf = (s) => s.split(/\s+/).filter(Boolean)
+  const lastWord = (s) => { const w = wordsOf(s).pop() || ''; return w.toLowerCase().replace(/[^a-z]/g, '') }
+  const text = String(raw || '').replace(/\s+/g, ' ').trim()
+  if (text.length <= TITLE_MAX_LENGTH) return clean(text)
+  // Titles cut from a long sentence are capped shorter than a whole sentence
+  // that already fits, so a full headline is kept intact and only long ones
+  // get trimmed.
+  const CUT_MAX = Math.min(TITLE_MAX_LENGTH, 48)
+  // Index of the end of the first sentence (its period), if any.
+  const sentenceEnd = (from = 0) => {
+    for (let i = from; i < text.length; i++) {
+      if (!'!?'.includes(text[i]) && text[i] !== '.') continue
+      // A period is a full stop only at the end or before a space and a
+      // capital/quote — "U.S." and "1.5" are not sentence ends.
+      const next = text.slice(i + 1, i + 3)
+      if (i === text.length - 1 || /^\s/.test(next)) {
+        if (text[i] === '.' && /\d/.test(text[i - 1] || '')) continue
+        return i + 1
+      }
+    }
+    return -1
+  }
+  // Candidate cut points: the end of a sentence, a punctuation boundary
+  // (", ", "; ", ": ", " — "), or the start of a new clause after a
+  // clause keyword. Each candidate is the text before that point.
+  const candidates = []
+  const add = (end, priority, limit = CUT_MAX) => {
+    const piece = clean(text.slice(0, end))
+    if (!piece || piece.length > limit) return
+    if (wordsOf(piece).length < 3) return
+    if (TITLE_WEAK_END.has(lastWord(piece))) return
+    if ((piece.match(/\(/g) || []).length > (piece.match(/\)/g) || []).length) return
+    candidates.push({ piece, end, priority })
+  }
+  // 1. Sentences: a first sentence that stands on its own is the best title.
+  let cursor = 0
+  while (cursor < text.length) {
+    const end = sentenceEnd(cursor)
+    if (end === -1) break
+    const piece = text.slice(cursor, end).trim()
+    // A short label or fragment sentence ("Same order: agree.") is not a
+    // title: it only counts when it is a full statement with glue words.
+    if (piece.length >= 26 && TITLE_CLAUSE_GLUE_RE.test(piece) && !TITLE_LIST_END_RE.test(piece)) add(end, 3, TITLE_MAX_LENGTH)
+    cursor = end
+  }
+  // 2. Punctuation boundaries and clause keywords ("... aims / to overhaul
+  //    ...", "... exposed / to a potential ..."). A punctuation break must
+  //    come after a real clause (glue words); a keyword break is allowed
+  //    after a subject + verb ("Dark Energy Survey finds flaws / in ...") but
+  //    not inside a noun phrase that has no verb yet ("... in human").
+  const boundaryRe = /[,;:]\s|\s[–—]\s|\s(?:while|when|where|as|but|that|which|because|to|for|with|from|in|on|at|by|into|over|despite|after|before|if|inside|amid|unlike|without)\s/g
+  let m
+  while ((m = boundaryRe.exec(text))) {
+    const before = text.slice(0, m.index)
+    const isPunct = /^[,;:\s–—]/.test(text[m.index]) || /^\s[–—]\s/.test(text.slice(m.index, m.index + 3))
+    // A list item ("Anthropic, OpenAI, and Meta") is not a clause end.
+    if (TITLE_LIST_END_RE.test(before.trim())) continue
+    // Inside a list — before its "and" / "or" item ("Anthropic, OpenAI, and
+    // Meta dismantled ...") — there is no clause to cut at.
+    if (/\s(?:and|or)\s*$/.test(before)) continue
+    if (/,\s*(?:and|or)\s+\S+\s*$/.test(before)) continue
+    // A colon is a heading break ("South Korea rolled out AI for All: ...")
+    // only when the part before it is a full statement — and it wins, as the
+    // heading is the story in one line.
+    if (text[m.index] === ':') {
+      if (TITLE_CLAUSE_GLUE_RE.test(before)) add(m.index, 4)
+      continue
+    }
+    // A keyword break needs a verb before it (not just a noun phrase).
+    if (!isPunct && !TITLE_HAS_VERB_RE.test(before)) continue
+    add(m.index, isPunct ? 2 : 1)
+  }
+  // Prefer a complete statement (sentence/heading), then the latest boundary;
+  // if none, a word cut.
+  candidates.sort((a, b) => (b.priority - a.priority) || (b.end - a.end))
+  if (candidates.length) return candidates[0].piece
+  const words = wordsOf(text.slice(0, CUT_MAX + 1))
+  words.pop() // the last word may have been cut in half
+  while (words.length > 1 && TITLE_WEAK_END.has(words[words.length - 1].toLowerCase().replace(/[^a-z]/g, ''))) words.pop()
+  return clean(words.join(' '))
+}
+
+function isFragmentTitle(text) {
+  return /[A-Za-z]$/.test(text) && text.length >= 100
+}
+
 // Best reader-facing title: first slide text that survives prefix-stripping,
 // else the first caption line that does, else empty (callers fall back).
+// Slide text that is a cut-off sentence fragment (synced titles are a bare
+// 120-character slice of the caption) is ignored, and the title is shortened
+// to fit.
 function bestTitle(carousel) {
   const slides = Array.isArray(carousel.slides) ? carousel.slides : []
-  const fromSlides = slides.map((s) => displayText(s?.text).trim()).find(Boolean)
-  if (fromSlides) return fromSlides
+  const fromSlides = slides.map((s) => displayText(s?.text).trim()).find((t) => t && !isFragmentTitle(t))
+  if (fromSlides) return shortenTitle(fromSlides)
   const firstLine = String(carousel.caption_text || '')
     .split('\n')
     .map((line) => displayText(line).trim())
-    .find(Boolean)
-  return firstLine || ''
+    .find((line) => line && !isFragmentTitle(line) && !/^Follow\b/i.test(line))
+  return firstLine ? shortenTitle(firstLine) : ''
 }
 
 // A post's permalink with /media/ appended serves the still image for photo
@@ -807,11 +993,36 @@ function feedCardHTML(carousel) {
   const source = (carousel.video_sources || []).find((s) => s.slide === (slides[0] || {}).id)
   const title = bestTitle(carousel)
   // Empty cover slides fall back to the story title as their alt text.
-  const firstSlide = { ...(slides[0] || {}), text: (slides[0] || {}).text || title }
+  const rawFirstText = displayText((slides[0] || {}).text).trim()
+  const firstSlide = { ...(slides[0] || {}), text: (rawFirstText && !isFragmentTitle(rawFirstText)) ? (slides[0] || {}).text : title }
   if (source?.url) firstSlide.fallback = source.url
+  const counterText = (index = 0) => `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${mediaCountLabel(carousel)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-index="0" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${counterText(0)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
+}
+
+// Warm the browser cache with the slides on either side of the current one,
+// so the next/previous step finds its image already decoded and swaps
+// instantly. Only image slides are preloaded (a video preload would compete
+// for bandwidth), and each URL is preloaded once.
+const preloadedUrls = new Set()
+function preloadImage(url) {
+  const u = mediaUrl(url)
+  if (!u || preloadedUrls.has(u)) return
+  preloadedUrls.add(u)
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = u
+}
+function preloadAdjacentSlides(slides, index) {
+  const count = slides.length
+  if (count < 2) return
+  for (const offset of [1, -1]) {
+    const slide = slides[(index + offset + count) % count]
+    if (!slide || !slide.file || isVideoSlide(slide)) continue
+    preloadImage(slide.file)
+  }
 }
 
 function flipCover(cover, dir) {
@@ -822,17 +1033,44 @@ function flipCover(cover, dir) {
   const sources = JSON.parse(decodeURIComponent(cover.dataset.sources || '[]'))
   const index = (Number(cover.dataset.index || 0) + dir + files.length) % files.length
   cover.dataset.index = index
-  cover.querySelector('.cover-slide').innerHTML = articleImage({ file: files[index], kind: kinds[index], fallback: sources[index], text: '' })
-  // A reel needs its control bar after the video was swapped in.
-  const existing = cover.querySelector('.reel-cover-controls')
-  if (kinds[index] === 'video' || /\.mp4$/i.test(files[index] || '')) {
-    if (!existing) cover.insertAdjacentHTML('beforeend', `<span class="reel-cover-controls">${reelControlsHTML()}</span>`)
-    bindReelPlayer(cover)
-    autoplayReel(cover)
-  } else if (existing) {
-    existing.remove()
+  const kind = kinds[index] || (/\.mp4$/i.test(files[index] || '') ? 'video' : 'image')
+  const isVideo = kind === 'video'
+  // Swap only the image element, after the new one has decoded: the old
+  // frame stays on screen until the new one is ready, so the cover never
+  // flashes black or re-lays out while navigating.
+  const holder = document.createElement('div')
+  holder.innerHTML = articleImage({ file: files[index], kind, fallback: sources[index], text: '' })
+  const next = holder.firstElementChild
+  const slideBox = cover.querySelector('.cover-slide')
+  const commit = () => {
+    if (!next || !slideBox) return
+    slideBox.replaceChildren(next)
+    // A reel needs its control bar after the video was swapped in.
+    const existing = cover.querySelector('.reel-cover-controls')
+    if (isVideo) {
+      if (!existing) cover.insertAdjacentHTML('beforeend', `<span class="reel-cover-controls">${reelControlsHTML()}</span>`)
+      bindReelPlayer(cover)
+      autoplayReel(cover)
+    } else if (existing) {
+      existing.remove()
+    }
+    const count = cover.querySelector('.article-count')
+    if (count) count.textContent = `${String(index + 1).padStart(2, '0')} / ${String(files.length).padStart(2, '0')}`
+    preloadCoverNeighbors(cover, files, kinds, index)
   }
+  if (next && !isVideo && typeof next.decode === 'function') next.decode().then(commit, commit)
+  else commit()
   return true
+}
+
+function preloadCoverNeighbors(cover, files, kinds, index) {
+  const count = files.length
+  if (count < 2) return
+  for (const offset of [1, -1]) {
+    const i = (index + offset + count) % count
+    if (kinds[i] === 'video' || /\.mp4$/i.test(files[i] || '')) continue
+    preloadImage(files[i])
+  }
 }
 
 function bindCoverSwipe(cover) {
@@ -872,6 +1110,12 @@ function bindFeed(feed) {
   feed.querySelectorAll('.article-cover').forEach((cover) => {
     bindCoverSwipe(cover)
     bindCoverReel(cover)
+    // Warm the second slide of multi-image covers so the first flip is instant.
+    try {
+      const files = JSON.parse(decodeURIComponent(cover.dataset.slides || '[]'))
+      const kinds = JSON.parse(decodeURIComponent(cover.dataset.kinds || '[]'))
+      if (files.length > 1 && kinds[1] !== 'video' && !/\.mp4$/i.test(files[1] || '')) preloadImage(files[1])
+    } catch { /* malformed data attribute: nothing to preload */ }
   })
   // Covers are silent until the visitor interacts (a grid of playing sound
   // would be hostile); the control bar unlocks audio per card.
@@ -1288,31 +1532,53 @@ async function openArticle(id) {
   const title = bestTitle(carousel) || articleTitle(carousel)
   const caption = displayText(await getCaption(carousel))
   setPageMeta(`${title}${SEO_TITLE_SUFFIX}`, caption.replace(/\s+/g, ' ').trim().slice(0, 155) || `A story from the ECHOSHIFTERS journal: ${title}.`)
-  document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal · ${safeText(carousel.id)}</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div><span class="detail-index">01 / ${String(slides.length).padStart(2, '0')}</span></div><div class="story-layout"><aside class="caption-panel"><div><div class="eyebrow">Instagram caption</div><h2>The story in full.</h2></div><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><button class="carousel-control prev" aria-label="Previous slide">←</button><div class="story-stage"></div><button class="carousel-control next" aria-label="Next slide">→</button></div><div class="story-meta"><span id="story-progress">01 / ${String(slides.length).padStart(2, '0')}</span><span>Swipe or use the arrows to explore</span></div></div></div></section>`
+  document.querySelector('main').innerHTML = `<section class="article-detail"><a class="back-link" href="#page/articles">← Back to journal</a><div class="detail-heading"><div><div class="eyebrow">Journal</div><h1>${safeText(title)}</h1><span class="detail-read-time">${readTime(carousel)}</span></div></div><div class="story-layout"><aside class="caption-panel"><p id="detail-caption">${safeText(caption)}</p></aside><div class="story-visual"><div class="story-carousel"><div class="story-frame"><div class="story-stage"></div><span class="slide-label" id="story-indicator" aria-live="polite"></span></div></div></div></div></section>`
   activeStory = { id: carousel.id, slides, index: 0 }
   const stage = document.querySelector('.story-stage')
-  const progress = document.querySelector('#story-progress')
+  const indicator = document.querySelector('#story-indicator')
+  const total = slides.length
+  const indicatorText = () => `${String(activeStory.index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
   activeStory.render = () => {
     const slide = slides[activeStory.index] || {}
-    stage.innerHTML = `${articleImage({ ...slide, text: slide.text || bestTitle(carousel) || articleTitle(carousel) })}<div class="slide-label">${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}</div>`
-    if (isVideoSlide(slide)) {
-      // The player column stacks the video and its control bar underneath it;
-      // the slide label stays in the stage where the carousel positions it.
-      const player = document.createElement('div')
-      player.className = 'reel-player'
-      const video = stage.querySelector('video')
-      const label = stage.querySelector('.slide-label')
-      stage.replaceChildren(player, label ? label : '')
-      if (label) stage.appendChild(label)
-      player.appendChild(video)
-      player.insertAdjacentHTML('beforeend', reelControlsHTML())
-      bindReelPlayer(player)
-      autoplayReel(player)
+    const fallbackTitle = bestTitle(carousel) || articleTitle(carousel)
+    // Slide captions that are cut-off fragments are only alt text; use the
+    // clean title instead.
+    const altText = (slide.text && !isFragmentTitle(displayText(slide.text).trim())) ? slide.text : fallbackTitle
+    // The new media is built off-DOM and only swapped in once it is ready to
+    // paint, so the previous slide stays on screen until then — navigating
+    // never blanks the stage to black and never re-renders the layout.
+    const html = articleImage({ ...slide, text: altText })
+    const video = isVideoSlide(slide)
+    const holder = document.createElement('div')
+    holder.innerHTML = html
+    const next = holder.firstElementChild
+    if (!next) return
+    const commit = () => {
+      if (video) {
+        // The player column stacks the video and its control bar underneath it.
+        const player = document.createElement('div')
+        player.className = 'reel-player'
+        player.appendChild(next)
+        player.insertAdjacentHTML('beforeend', reelControlsHTML())
+        stage.replaceChildren(player)
+        bindReelPlayer(player)
+        autoplayReel(player)
+      } else {
+        stage.replaceChildren(next)
+      }
+      // The single slide indicator (current / total) sits over the stage for
+      // images and videos alike and moves with every navigation step.
+      if (indicator) indicator.textContent = indicatorText()
     }
-    progress.textContent = `${String(activeStory.index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`
+    if (!video && typeof next.decode === 'function') {
+      next.decode().then(commit, commit)
+    } else {
+      commit()
+    }
+    preloadAdjacentSlides(slides, activeStory.index)
   }
-  document.querySelector('.prev').onclick = () => goToStory(-1)
-  document.querySelector('.next').onclick = () => goToStory(1)
+  // Slides still advance with the keyboard arrows and touch swipes; the visible
+  // arrow buttons, the slide counter and the hint line are gone.
   bindStorySwipe(stage, (dir) => goToStory(dir))
   activeStory.render()
   window.scrollTo({ top: 0, behavior: 'smooth' })

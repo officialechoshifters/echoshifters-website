@@ -2,19 +2,80 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECHOSHIFTERS — Ideas After Dark | Independent Curated Journal</title>
+    <meta name="description" content="ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology." />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://echoshifters.com/" />
+    <meta name="author" content="ECHOSHIFTERS" />
+    <meta name="theme-color" content="#0b0d0d" />
+
+    <!-- Open Graph / social sharing -->
+    <meta property="og:site_name" content="ECHOSHIFTERS" />
+    <meta property="og:title" content="ECHOSHIFTERS — Ideas After Dark" />
+    <meta property="og:description" content="Sharp ideas, thoughtful stories, and visual culture for the curious." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://echoshifters.com/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://echoshifters.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Aerial night view of a glowing city intersection with crowds and a large public news screen" />
+
+    <!-- Twitter / X card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ECHOSHIFTERS — Ideas After Dark" />
+    <meta name="twitter:description" content="Sharp ideas, thoughtful stories, and visual culture for the curious." />
+    <meta name="twitter:image" content="https://echoshifters.com/og-image.png" />
+    <meta name="twitter:image:alt" content="Aerial night view of a glowing city intersection with crowds and a large public news screen" />
+
+    <!-- Favicon configuration (all sizes are generated from the brand mark in logo.png) -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="256x256" href="/favicon.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
     <!-- Fonts are self-hosted: no third-party requests or IP sharing before consent. -->
     <link rel="preload" href="/fonts/fonts-app.css" as="style" />
     <link rel="stylesheet" href="/fonts/fonts-app.css" />
-    <meta name="description" content="ECHOSHIFTERS, ideas worth staying up for." />
-    <meta name="theme-color" content="#0b0d0d" />
-    <meta property="og:title" content="ECHOSHIFTERS, Ideas after dark" />
-    <meta property="og:description" content="Sharp ideas, thoughtful stories, and visual culture for the curious." />
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content="http://localhost:5173/" />
-    <meta name="twitter:card" content="summary" />
-    <title>ECHOSHIFTERS, Ideas after dark</title>
+
+    <!-- Structured data: the publication as a WebSite + Organization -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://echoshifters.com/#website",
+            "name": "ECHOSHIFTERS",
+            "alternateName": "ECHOSHIFTERS Journal",
+            "url": "https://echoshifters.com/",
+            "description": "ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://echoshifters.com/#organization" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://echoshifters.com/#organization",
+            "name": "ECHOSHIFTERS",
+            "url": "https://echoshifters.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://echoshifters.com/logo.png",
+              "width": 600,
+              "height": 600
+            },
+            "image": "https://echoshifters.com/og-image.png",
+            "email": "contact@echoshifters.com",
+            "foundingDate": "2026",
+            "description": "An independent curated journal covering AI, business, finance, politics, science, and technology."
+          }
+        ]
+      }
+    </script>
     <style>
       .cookie-banner{position:fixed;left:18px;bottom:18px;z-index:80;max-width:360px;background:#0f1514;border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;box-shadow:0 18px 48px #0009}
       .cookie-banner[hidden]{display:none}
@@ -58,6 +119,38 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Static content for crawlers that do not run JavaScript. The app
+         replaces the whole UI on load (see src/main.js), so this is never
+         shown to visitors — it only makes the homepage's title, summary and
+         navigation readable to search engines and link previews. -->
+    <noscript>
+      <header>
+        <a href="/">ECHOSHIFTERS</a>
+        <nav aria-label="Primary">
+          <a href="#page/about">About Us</a>
+          <a href="#page/articles">Articles</a>
+          <a href="#page/topics">Topics</a>
+          <a href="#page/contact">Get in Touch</a>
+          <a href="#page/newsletter">Newsletter</a>
+        </nav>
+      </header>
+      <main>
+        <h1>ECHOSHIFTERS — Ideas After Dark</h1>
+        <p>ECHOSHIFTERS is an independent curated journal of sharp ideas, thoughtful stories, and visual culture — covering AI, business, finance, politics, science, and technology.</p>
+        <section>
+          <h2>Topics</h2>
+          <ul>
+            <li><a href="#page/topic/ai">AI</a></li>
+            <li><a href="#page/topic/business">Business</a></li>
+            <li><a href="#page/topic/finance">Finance</a></li>
+            <li><a href="#page/topic/politics">Politics</a></li>
+            <li><a href="#page/topic/science">Science</a></li>
+            <li><a href="#page/topic/technology">Technology</a></li>
+          </ul>
+        </section>
+        <p>Contact: <a href="mailto:contact@echoshifters.com">contact@echoshifters.com</a></p>
+      </main>
+    </noscript>
     <div id="cookie-banner" class="cookie-banner" hidden role="dialog" aria-live="polite" aria-label="Cookie consent">
       <p>We use cookies to understand how the journal is read, so we can make it better. Analytics cookies load only if you accept; declining keeps them off. See <a href="#page/privacy" style="color:var(--accent-soft);text-decoration:underline">the privacy policy</a> for details.</p>
       <div class="cookie-actions">

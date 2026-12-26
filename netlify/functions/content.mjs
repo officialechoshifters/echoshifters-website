@@ -77,6 +77,13 @@ function mergedCarousels(igCarousels, deletedMediaIds) {
   // article, show the static copy — otherwise the new article reads as a bare
   // "POLITICS & SPORTS:" caption line.
   //
+  // But the static copy is a snapshot taken at publish time. A carousel that
+  // was imported as a single cover image (its album was not read in full, or
+  // it gained slides) has fewer slides than the live mirror. The mirror is the
+  // authoritative list of what Instagram holds, so in that case show the
+  // mirror's slides (keeping the static copy's authored text on the slides it
+  // still has), never a truncated album.
+  //
   // Video links expire every few days and the sync refreshes them in the mirror
   // on every run — the static copy is a snapshot, so take the mirror's current
   // video_sources (and the mirror's poster when the static cover is a link)
@@ -90,13 +97,27 @@ function mergedCarousels(igCarousels, deletedMediaIds) {
     if (!staticCopy) return c
     const liveSources = Array.isArray(c.video_sources) ? c.video_sources.filter((s) => s && s.url) : []
     const mergedSources = liveSources.length ? liveSources : staticCopy.video_sources
-    if (!mergedSources || !mergedSources.length) return staticCopy
+    const mirrorSlides = Array.isArray(c.slides) ? c.slides : []
+    const staticSlides = Array.isArray(staticCopy.slides) ? staticCopy.slides : []
+    // The static copy is only a faithful copy when it holds at least as many
+    // slides as the live post. Otherwise the album is partial — take the
+    // mirror's slides, carrying over any text the static copy authored.
+    // Either way the entry keeps the static copy's id so existing links to the
+    // article keep working.
+    const staticIsCurrent = staticSlides.length >= mirrorSlides.length && mirrorSlides.every((slide, i) => isVideoSlideOf(slide) === isVideoSlideOf(staticSlides[i]))
+    const fromMirror = { ...c, id: staticCopy.id, post: staticCopy.post, directory: staticCopy.directory, slides: mergeStaticSlideText(mirrorSlides, staticSlides) }
+    if (!mergedSources || !mergedSources.length) {
+      return staticIsCurrent ? staticCopy : fromMirror
+    }
     // Keep the static slides (authored title/script), but pair each with the
     // mirror's refreshed video source for the same slide id.
-    return { ...staticCopy, video_sources: mergedSources }
+    if (staticIsCurrent) return { ...staticCopy, video_sources: mergedSources }
+    return { ...fromMirror, video_sources: mergedSources }
   })
   const seen = new Set()
-  return [...igEntries, ...visibleStatic].filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
+  return [...igEntries, ...visibleStatic]
+    .filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
+    .sort((a, b) => (Date.parse(b.timestamp || b.created_at || '') || 0) - (Date.parse(a.timestamp || a.created_at || '') || 0))
 }
 
 async function readIgIndex() {
@@ -104,21 +125,48 @@ async function readIgIndex() {
   return raw && Array.isArray(raw.carousels) ? raw.carousels : []
 }
 
+// A slide's media kind, independent of whichever copy it came from.
+function isVideoSlideOf(slide) {
+  return slide?.kind === 'video' || /\.mp4$/i.test(String(slide?.file || ''))
+}
+
+// The live mirror's slides are the source of truth for what is on the post;
+// carry over the authored headline text the static copy holds for the same
+// slot, and everything else (files, order) comes from the mirror.
+function mergeStaticSlideText(mirrorSlides, staticSlides) {
+  return mirrorSlides.map((slide, i) => {
+    const authored = staticSlides[i]
+    if (!authored || !authored.text) return slide
+    return { ...slide, text: authored.text }
+  })
+}
+
 function articleEntry(id, igCarousels, deletedMediaIds = []) {
   const indexEntry = (Array.isArray(CAROUSELS_INDEX.carousels) ? CAROUSELS_INDEX.carousels : [])
     .find((c) => String(c.id) === String(id))
   // Same visibility rule as the merged feed (see mergedCarousels): hide the
-  // static copy when the post is tombstoned as deleted or the canonical
-  // mirror entry exists; show it otherwise (unsynced-but-live posts included).
+  // static copy when the post is tombstoned as deleted; otherwise a mirror
+  // entry is the canonical copy of the post when one exists (it carries every
+  // slide Instagram holds, the static snapshot may be partial).
   const mediaId = indexEntry?.post?.media_id ? String(indexEntry.post.media_id) : null
+  let mirrorEntry = null
   if (mediaId) {
     const record = deletedMediaIds.find((r) => String(r.id) === mediaId)
     if (record && isHidingTombstone(record, indexEntry?.post?.posted_at || indexEntry?.created_at)) return null
-    if (igCarousels.some((c) => String(c.id) === mediaId)) return null
+    mirrorEntry = igCarousels.find((c) => String(c.id) === mediaId) || null
   }
   // Article ids in the index are bare ids (e.g. "50809" or an IG id); the
   // generated ARTICLES map is keyed the same way (dir minus "article_" prefix).
-  if (ARTICLES[id]) return ARTICLES[id]
+  const generated = ARTICLES[id]
+  if (mirrorEntry) {
+    // Mirror slides win; keep authored slide text from the static copy if we
+    // have it (and the generated caption if one exists).
+    const staticSlides = generated?.slides || indexEntry?.slides || []
+    const slides = mergeStaticSlideText(Array.isArray(mirrorEntry.slides) ? mirrorEntry.slides : [], staticSlides)
+    const caption = generated?.caption || mirrorEntry.caption_text || indexEntry?.caption_text || ''
+    return { caption, slides }
+  }
+  if (generated) return generated
   // IG entries store the whole blob in the index already, so captions may not
   // exist in the generated map — synthesize from the index entry.
   if (indexEntry?.caption_text) return { caption: indexEntry.caption_text, slides: indexEntry.slides || [] }

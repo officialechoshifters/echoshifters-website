@@ -47,31 +47,42 @@ export async function runSync(options = {}) {
   // it feeds the "add new posts" loop below AND lets us prune posts that
   // were deleted on Instagram. Hard-capped so a pathological account can
   // never make the sync run forever.
+  //
+  // A transient failure (network blip, 5xx, 429) on any page is retried a few
+  // times with backoff before the run gives up — a single dropped request used
+  // to abort the whole sync and leave new posts waiting for the next cycle.
   const PAGE_SIZE = 50
   const MAX_MEDIA_SCANNED = 2000
   const allItems = []
   let after = ''
+  const seenCursors = new Set()
   for (;;) {
     const params = new URLSearchParams({
       // media_product_type lets the YouTube publisher distinguish Reels from
       // ordinary VIDEO media without changing the existing mirror shape.
-      fields: 'id,caption,media_type,media_product_type,media_url,timestamp,permalink',
+      // The nested children{id} expansion returns every slide of a carousel
+      // album in order, so the sync can tell when an album is only partially
+      // imported (or gained a slide) and repair it. Instagram has no
+      // children_count field on this edge; the expansion is what works.
+      fields: 'id,caption,media_type,media_product_type,media_url,timestamp,permalink,children{id,media_type}',
       limit: String(PAGE_SIZE),
       access_token: token,
     })
     if (after) params.set('after', after)
-    const response = await fetch(`https://graph.instagram.com/${userId}/media?${params}`)
-    const data = await response.json()
-    if (!response.ok || data.error) {
-      const error = data.error || {}
-      return { ok: false, status: 502, body: { error: `Instagram API error: ${JSON.stringify(error)}`, error_code: error.code ?? null, hint: tokenProblem(data) } }
+    const page = await fetchPageWithRetry(`https://graph.instagram.com/${userId}/media?${params}`, { maxAttempts: 3, maxWaitMs: maxMs })
+    if (!page.ok) {
+      const error = page.error || {}
+      return { ok: false, status: 502, body: { error: `Instagram API error: ${JSON.stringify(error)}`, error_code: error.code ?? null, hint: tokenProblem({ error }) } }
     }
+    const data = page.data
     if (Array.isArray(data.data)) allItems.push(...data.data)
     if (allItems.length >= MAX_MEDIA_SCANNED) break
     after = data.paging?.cursors?.after || ''
-    // A page smaller than the limit (or without a next cursor) means we have
-    // the complete list — only then is deletion-pruning safe below.
-    if (!after || (Array.isArray(data.data) && data.data.length < PAGE_SIZE)) break
+    // A page smaller than the limit (or without a next cursor, or a cursor we
+    // already followed) means we have the complete list — only then is
+    // deletion-pruning safe below.
+    if (!after || seenCursors.has(after) || (Array.isArray(data.data) && data.data.length < PAGE_SIZE)) break
+    seenCursors.add(after)
   }
   // A full page fetched just under the cap means the list is provably
   // incomplete and pruning would be unsafe. An empty list is equally
@@ -248,6 +259,8 @@ export async function runSync(options = {}) {
   const failed = []
   const relinked = []
   const upgraded = []
+  // Existing posts whose caption/encoding was refreshed from Instagram this run.
+  const synced = []
 
   let ingestedCount = 0
 
@@ -264,7 +277,40 @@ export async function runSync(options = {}) {
       refused.push(itemId)
     }
     const current = existing.find((entry) => String(entry.id) === itemId)
-    if (current && mediaEntryIsComplete(current)) {
+    // What Instagram says the post holds right now: the listing's nested
+    // children expansion is authoritative for carousels. When the listing
+    // carries no children (older payload), expectedSlides stays 0 and the check
+    // is skipped (no needless re-ingest). A mirror entry whose slide count
+    // differs (album partially imported, or a child added later) is re-ingested
+    // so the site always shows the same media as Instagram.
+    const listedChildren = item.children?.data ?? item.children
+    const expectedSlides = item.media_type === 'CAROUSEL_ALBUM' ? (Array.isArray(listedChildren) ? listedChildren.length : 0) : 1
+    if (current && mediaEntryIsComplete(current, expectedSlides)) {
+      // Caption edits made on Instagram (and captions that were stored with
+      // broken encoding) are carried over on every run: the listing already
+      // carries the current caption, so this costs no extra API call.
+      if (typeof item.caption === 'string' && (item.caption.trim() || !String(current.caption_text || '').trim())) {
+        const captionText = item.caption
+        // The stored caption may be double-encoded (should be UTF-8, shows as
+        // "S\u00c3\u00a3o"); repair it against the live caption so a bad write heals.
+        let captionTouched = false
+        if (current.caption_text !== captionText) {
+          current.caption_text = captionText
+          captionTouched = true
+          // The first slide's text is the reader-facing title.
+          const firstSlide = (current.slides || [])[0]
+          if (firstSlide && firstSlide.kind !== 'video') firstSlide.text = titleFromCaption(captionText, itemId)
+        } else if (repairMojibake(current.caption_text) !== current.caption_text) {
+          current.caption_text = repairMojibake(current.caption_text)
+          captionTouched = true
+        }
+        if (captionTouched) {
+          try {
+            await store().set(`${String(current.directory || `carousels/article_IG_${itemId}`).replace(/^\/media\//, '')}/caption.txt`, captionText, { contentType: 'text/plain; charset=utf-8' })
+          } catch { /* the inline caption_text is what the site renders */ }
+          synced.push(itemId)
+        }
+      }
       // A post backfilled from Instagram's own permalink (import_media) has no
       // copied slides; swap that temporary cover for the account's live media
       // URL as soon as the listing carries one.
@@ -325,7 +371,7 @@ export async function runSync(options = {}) {
   // Instagram's media list is the only source we have. When the account holds
   // more media than the list exposes (for example a hand-made reel the API
   // does not return), say so instead of pretending everything was imported.
-  if (relinked.length) await writeIndex(existing)
+  if (relinked.length || synced.length) await writeIndex(existing)
   const mediaCount = await fetchAccountMediaCount(userId, token)
   const missingFromList = mediaCount !== null && listIsComplete && mediaCount > allItems.length ? mediaCount - allItems.length : 0
 
@@ -337,6 +383,8 @@ export async function runSync(options = {}) {
     upgraded,
     // Reels whose Instagram video link was refreshed this run.
     relinked,
+    // Existing posts whose caption/title changed on Instagram (or was repaired).
+    synced_captions: synced,
     pruned,
     failed,
     // Posts a tombstone is hiding although they are not provably deleted.
@@ -370,6 +418,63 @@ export async function runSync(options = {}) {
   }
 
   return { ok: true, status: 200, body: responseBody }
+}
+
+// Fetches one Graph API page, retrying transient failures (network errors,
+// HTTP 5xx/429) with a short backoff. A definitive API error (expired token,
+// invalid id, permission) is returned immediately — retrying it cannot help.
+async function fetchPageWithRetry(url, { maxAttempts = 3, maxWaitMs = 25000 } = {}) {
+  let lastError = null
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const response = await fetch(url)
+      const data = await response.json().catch(() => ({}))
+      if (response.ok && !data.error) return { ok: true, data }
+      const error = data.error || { code: response.status, message: `HTTP ${response.status}` }
+      const retryable = response.status === 429 || response.status >= 500 || [1, 2, 4, 17, 32].includes(Number(error.code))
+      if (!retryable) return { ok: false, error, data }
+      lastError = error
+    } catch (error) {
+      lastError = { message: String((error && error.message) || error) }
+    }
+    if (attempt < maxAttempts) await new Promise((resolve) => setTimeout(resolve, Math.min(1200 * attempt, Math.max(0, maxWaitMs > 4000 ? 2000 : 400))))
+  }
+  return { ok: false, error: lastError || { message: 'request failed' }, data: {} }
+}
+
+// The reader-facing title of a synced post: the first caption line that is not
+// a category heading ("SCIENCE:") and not boilerplate ("Follow @…"), short
+// enough for a headline. Mirrors bestTitle() on the site.
+function titleFromCaption(caption, fallbackId) {
+  const lines = String(caption || '').replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean)
+  const line = lines.find((l) => !/^[A-Z][A-Z0-9 &+'\/\-]{2,40}:$/.test(l) && !/^follow\b/i.test(l))
+  return (line || `Instagram post · ${fallbackId}`).slice(0, 120)
+}
+
+// Repairs the characters Instagram captions use (emoji, accented names) when a
+// stored caption was decoded as latin-1 and UTF-8 was encoded on top of it
+// ("S\u00c3\u00a3o" instead of "S\u00e3o", "\u00f0\u0178\u0152\u00b3" instead of an emoji).
+// Running the reverse conversion is only safe when it yields valid UTF-8 text,
+// so real captions are never altered.
+export function repairMojibake(text) {
+  let value = String(text ?? '')
+  // A caption may have been mis-decoded once or (as happened in the Blobs
+  // index) twice. Each pass reverses one round and only counts when it yields
+  // valid UTF-8, so a clean caption is never touched; a double-encoded one is
+  // repaired over two passes.
+  for (let pass = 0; pass < 2; pass++) {
+    if (!/[\u00c2-\u00f4]/.test(value) || !/(?:\u00c3.|\u00e2\u0080.|\u00c2.)/.test(value)) break
+    const bytes = Uint8Array.from(value, (ch) => ch.charCodeAt(0) & 0xff)
+    let decoded
+    try {
+      decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+    } catch {
+      break
+    }
+    if (decoded === value) break
+    value = decoded
+  }
+  return value
 }
 
 // Newest first. Entries without a usable timestamp sink to the end so they
@@ -464,12 +569,11 @@ async function ingestMedia(item, token, account, options = {}) {
   // the run result so it is visible instead of silent.
   const missing = media.filter((child) => child.media_url || child.thumbnail_url).length - slides.length
 
-  // Title = first line of the caption, as with the existing static carousels.
-  const firstLine = String(details.caption || '').split('\n')[0].trim() || `Instagram post · ${details.id}`
-  slides[0].text = firstLine.slice(0, 120)
+  // Title = first caption line that reads as a headline, as on the site.
+  slides[0].text = titleFromCaption(details.caption || '', details.id)
 
   const base = `carousels/article_IG_${details.id}`
-  const captionText = details.caption || ''
+  const captionText = repairMojibake(details.caption || '')
   await store().set(`${base}/caption.txt`, captionText, { contentType: 'text/plain; charset=utf-8' })
 
   return {
