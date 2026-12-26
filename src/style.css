@@ -151,3 +151,8 @@
 }
 /* Replace the heavy blur behind the auth modal on ALL screens — it's a simple dark fill. */
 .modal-back{backdrop-filter:none!important;background:#050707e6}
+
+/* Clerk footer ("Secured by Clerk" / "Already have an account?") readability */
+#clerk-auth .cl-footerItem,#clerk-auth .cl-footerItem *,#clerk-auth .cl-footerItem span,#clerk-auth .cl-footer{color:#a9b4af!important}
+#clerk-auth .cl-footerActionText{color:#a9b4af!important}
+#clerk-auth .cl-footerActionLink,#clerk-auth .cl-footerActionLink *{color:#2fc9c3!important}
