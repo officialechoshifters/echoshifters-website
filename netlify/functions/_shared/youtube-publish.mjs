@@ -118,6 +118,7 @@ export async function readYouTubeSettings() {
   return {
     autoPublish: stored ? stored.autoPublish === true : env('YOUTUBE_AUTO_PUBLISH') === '1' || env('YOUTUBE_AUTO_PUBLISH') === 'true',
     last_upload_at: stored?.last_upload_at || null,
+    last_attempt_at: stored?.last_attempt_at || null,
     updated_at: stored?.updated_at || null,
   }
 }
@@ -127,6 +128,7 @@ export async function saveYouTubeSettings(settings) {
   const next = {
     autoPublish: settings.autoPublish === true,
     last_upload_at: settings.last_upload_at ?? existing?.last_upload_at ?? null,
+    last_attempt_at: settings.last_attempt_at ?? existing?.last_attempt_at ?? null,
     updated_at: new Date(nowMs()).toISOString(),
   }
   await store().setJSON(SETTINGS_KEY, next)
@@ -517,13 +519,15 @@ export async function processYouTubeQueue(options = {}) {
   const processed = []
   const failed = []
 
-  // Pace uploads: at most one Reel every 30 minutes. The last upload time is
-  // persisted in settings so restarts/scheduled runs respect the same window.
-  const lastUploadMs = asTimestamp(settings.last_upload_at || '')
+  // Pace uploads: at most one attempt every 30 minutes, whether it succeeds or
+  // fails. The slot time is persisted in settings so restarts/scheduled runs
+  // respect the same window. Failed and quota-waiting records are retried on
+  // the next 30-minute slot without any manual reset.
+  const lastAttemptMs = asTimestamp(settings.last_attempt_at || settings.last_upload_at || '')
   const spacing = options.ignoreSpacing ? 0 : UPLOAD_SPACING_MS
-  const windowOpen = !lastUploadMs || nowMs() - lastUploadMs >= spacing
+  const windowOpen = !lastAttemptMs || nowMs() - lastAttemptMs >= spacing
   if (!windowOpen) {
-    const nextAt = new Date(lastUploadMs + spacing).toISOString()
+    const nextAt = new Date(lastAttemptMs + spacing).toISOString()
     return { ok: true, skipped: 'upload-spacing', next_upload_at: nextAt, processed: [], failed: [], remaining: pending.length, settings }
   }
 
@@ -532,15 +536,20 @@ export async function processYouTubeQueue(options = {}) {
     const outcome = await processOneRecord(record, { ...options, instagramItem: itemById.get(String(record.instagram_media_id)) || null })
     if (outcome.status === 'uploaded' && !outcome.skipped) {
       processed.push({ media_id: record.instagram_media_id, youtube_video_id: outcome.record?.youtube_video_id || '' })
-      // One upload per 30-minute window: stop after the first success.
-      await saveYouTubeSettings({ autoPublish: settings.autoPublish, last_upload_at: new Date(nowMs()).toISOString() })
+      // One attempt per 30-minute window: stop after the first success.
+      await saveYouTubeSettings({ autoPublish: settings.autoPublish, last_upload_at: new Date(nowMs()).toISOString(), last_attempt_at: new Date(nowMs()).toISOString() })
       break
     } else if (outcome.status === 'failed' && !outcome.skipped) {
       failed.push({ media_id: record.instagram_media_id, error: outcome.error || '' })
+      // A real failure also closes the 30-minute window so we retry at most once
+      // per 30 minutes instead of retrying every scheduled run.
+      await saveYouTubeSettings({ autoPublish: settings.autoPublish, last_attempt_at: new Date(nowMs()).toISOString() })
+      break
     } else if (outcome.skipped === 'quota-exceeded') {
       // YouTube's daily upload quota is spent: stop the whole pass instead of
       // hammering the API with every remaining Reel. The record stays queued
-      // and will be retried automatically after the quota resets.
+      // and is retried automatically on the next 30-minute slot.
+      await saveYouTubeSettings({ autoPublish: settings.autoPublish, last_attempt_at: new Date(nowMs()).toISOString() })
       break
     }
   }

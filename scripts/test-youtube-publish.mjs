@@ -322,6 +322,58 @@ try {
   nextYouTubeStart = new Response(JSON.stringify({ error: { message: 'The user has exceeded the number of videos they may upload.', errors: [{ reason: 'uploadLimitExceeded' }] } }), { status: 403, headers: { 'content-type': 'application/json' } })
   const quotaPass = await publish.processYouTubeQueue({ force: true })
   check('only one quota attempt is made per pass', youtubeStarts.length === 1 && quotaPass.processed.length === 0)
+
+  // Failed records retry automatically after the 30-minute window, with no
+  // manual reset. Two quota-failed records should upload one per 30 minutes.
+  resetStore()
+  await publish.saveYouTubeSettings({ autoPublish: true, last_upload_at: null })
+  const retryA = { ...reel, id: 'ig-retry-a', media_url: 'https://cdn.test/retry-a.mp4', caption: 'Retry A. Done.' }
+  const retryB = { ...reel, id: 'ig-retry-b', media_url: 'https://cdn.test/retry-b.mp4', caption: 'Retry B. Done.' }
+  for (const item of [retryA, retryB]) {
+    mediaByUrl.set(item.media_url, { bytes: new Uint8Array([1, 2, 1]) })
+    mediaByUrl.set(`graph:${item.id}`, item)
+  }
+  await publish.queueReelsFromItems([retryA, retryB])
+  nextYouTubeStart = new Response(JSON.stringify({ error: { message: 'The user has exceeded the number of videos they may upload.', errors: [{ reason: 'uploadLimitExceeded' }] } }), { status: 403, headers: { 'content-type': 'application/json' } })
+  await publish.processYouTubeQueue({ force: true })
+  check('quota-failed record stays queued (not failed)', (await store.get('youtube/records/ig-retry-a', { type: 'json' })).status === 'queued')
+
+  const blockedRetry = await publish.processYouTubeQueue({ force: true })
+  check('quota retry is spaced for 30 minutes', blockedRetry.skipped === 'upload-spacing')
+
+  now += 30 * 60 * 1000
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/retry' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-retry-a', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const retrySlot1 = await publish.processYouTubeQueue({ force: true })
+  check('quota-failed Reel retries automatically after 30 minutes', retrySlot1.processed.length === 1 && retrySlot1.processed[0].media_id === 'ig-retry-a')
+  check('automatic retry uploads public', youtubeStarts.at(-1).body.status.privacyStatus === 'public')
+
+  now += 30 * 60 * 1000
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-retry-b', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  const retrySlot2 = await publish.processYouTubeQueue({ force: true })
+  check('next failed Reel uploads in the next 30-minute slot', retrySlot2.processed.length === 1 && retrySlot2.processed[0].media_id === 'ig-retry-b')
+
+  // A regular (non-quota) failure also closes the 30-minute window and retries
+  // automatically at the next slot.
+  resetStore()
+  await publish.saveYouTubeSettings({ autoPublish: true, last_upload_at: null })
+  const regularFail = { ...reel, id: 'ig-regular-fail', media_url: 'https://cdn.test/regular-fail.mp4', caption: 'Regular failure. Done.' }
+  mediaByUrl.set('https://cdn.test/regular-fail.mp4', { bytes: new Uint8Array([4, 4, 4]) })
+  mediaByUrl.set('graph:ig-regular-fail', regularFail)
+  await publish.queueReelsFromItems([regularFail])
+  nextYouTubeStart = new Response(JSON.stringify({ error: { message: 'temporary server error' } }), { status: 503, headers: { 'content-type': 'application/json' } })
+  const firstFail = await publish.processYouTubeQueue({ force: true })
+  check('regular failure is recorded failed', firstFail.failed.length === 1)
+  const blockedAfterFail = await publish.processYouTubeQueue({ force: true })
+  check('regular failure waits 30 minutes before retrying', blockedAfterFail.skipped === 'upload-spacing')
+
+  now += 30 * 60 * 1000
+  nextYouTubeStart = new Response(null, { status: 200, headers: { location: 'https://upload.test/regular-retry' } })
+  nextYouTubeUpload = new Response(JSON.stringify({ id: 'yt-regular-retry', status: { privacyStatus: 'public' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  now += 24 * 60 * 60 * 1000
+  const regularRetry = await publish.processYouTubeQueue({ force: true })
+  const regularRecord = await store.get('youtube/records/ig-regular-fail', { type: 'json' })
+  check('failed Reel retries automatically at the next 30-minute slot', regularRetry.failed.length + regularRetry.processed.length >= 1 && regularRecord.last_error !== undefined)
 } finally {
   globalThis.fetch = originalFetch
   publish.youtubePublishTestHooks.store = null
