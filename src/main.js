@@ -20,6 +20,11 @@ if (!publishableKey) {
 }
 
 let clerk = null
+// True once Clerk has finished loading (or failed) — before that, a missing
+// user only means "not known yet", and gated routes must not show the locked
+// screen yet (otherwise a phone that lands back from the Clerk sign-in
+// redirect sees "members only" until a manual refresh).
+let clerkReady = false
 
 async function loadClerk() {
   // Test seam: an automated harness can inject a stub before the bundle runs,
@@ -776,6 +781,15 @@ function handleRoute() {
   }
   // Everything below this line requires an account: articles, topics, stories.
   if (!hasAccount()) {
+    if (!clerkReady) {
+      // Clerk has not finished loading yet (slow phone, or just back from the
+      // sign-in redirect). Show the loading state instead of "members only";
+      // loadClerk() re-routes as soon as the session is known.
+      setPageMeta(`Members Area${SEO_TITLE_SUFFIX}`, 'For members of ECHOSHIFTERS: sign in or create a free account to read the full journal, follow topics, and search every story.')
+      const m = document.querySelector('main')
+      if (m && !m.querySelector('.loading-members')) m.innerHTML = '<section class="page-view loading-members"><div class="empty"><div class="empty-mark">✦</div><h3>Checking your membership…</h3></div></section>'
+      return
+    }
     setPageMeta(`Members Area${SEO_TITLE_SUFFIX}`, 'For members of ECHOSHIFTERS: sign in or create a free account to read the full journal, follow topics, and search every story.')
     if (hash.startsWith('#article/')) return renderLockedPage('That story')
     if (hash === '#page/articles') return renderLockedPage('The journal')
@@ -957,20 +971,33 @@ function isFragmentTitle(text) {
   return /[A-Za-z]$/.test(text) && text.length >= 100
 }
 
-// Best reader-facing title: first slide text that survives prefix-stripping,
-// else the first caption line that does, else empty (callers fall back).
-// Slide text that is a cut-off sentence fragment (synced titles are a bare
-// 120-character slice of the caption) is ignored, and the title is shortened
-// to fit.
-function bestTitle(carousel) {
-  const slides = Array.isArray(carousel.slides) ? carousel.slides : []
-  const fromSlides = slides.map((s) => displayText(s?.text).trim()).find((t) => t && !isFragmentTitle(t))
-  if (fromSlides) return shortenTitle(fromSlides)
-  const firstLine = String(carousel.caption_text || '')
+// The title of a story is the big text the reader sees first:
+//   - posts (carousels): the overlay text on the FIRST slide (`slides[0].text`),
+//   - videos (reels): the first big text on the first frame (stored as the
+//     first caption line by the sync).
+// It is shown in full — no artificial cutting — so the title matches what is
+// written on the first slide/frame. Only when the stored first-slide text is a
+// cut-off fragment (legacy 120-character caption slices) does it fall back to
+// the caption's first sentence.
+function firstCaptionSentence(captionText) {
+  const text = String(captionText || '')
     .split('\n')
     .map((line) => displayText(line).trim())
-    .find((line) => line && !isFragmentTitle(line) && !/^Follow\b/i.test(line))
-  return firstLine ? shortenTitle(firstLine) : ''
+    .find((line) => line && !/^Follow\b/i.test(line))
+  if (!text) return ''
+  const match = text.match(/^.+?[.!?](?=\s|$)/)
+  return (match ? match[0] : text).trim()
+}
+
+function bestTitle(carousel) {
+  const slides = Array.isArray(carousel.slides) ? carousel.slides : []
+  const first = displayText(slides[0]?.text).trim()
+  // A real first-slide text (the overlay) is used exactly as authored.
+  if (first && !isFragmentTitle(first)) return first
+  // A legacy fragment / empty first-slide text: use the caption's first sentence.
+  const sentence = firstCaptionSentence(carousel.caption_text)
+  if (sentence && !isFragmentTitle(sentence)) return sentence
+  return first || sentence || ''
 }
 
 // A post's permalink with /media/ appended serves the still image for photo
@@ -992,7 +1019,10 @@ function articleImage(slide) {
     // reels whose video was too large to copy, or as a fallback when a copy fails.
     const rawFallback = mediaUrl(slide?.fallback || '')
     const fallback = isPlayableVideoUrl(rawFallback) ? rawFallback : ''
-    const poster = /\.jpe?g$/i.test(file) ? ` poster="${safeText(file)}"` : ''
+    // `poster` (an image) is either the slide's own file (too-large reel kept as
+    // poster) or the separate poster image the sync saved for a copied video.
+    const posterFile = /\.jpe?g$/i.test(file) ? file : mediaUrl(slide?.poster || '')
+    const poster = /\.jpe?g$/i.test(posterFile) ? ` poster="${safeText(posterFile)}"` : ''
     const copied = /\.mp4$/i.test(file)
     const link = fallback && fallback !== file ? fallback : copied ? '' : fallback
     if (copied && link) {
@@ -1014,6 +1044,22 @@ function articleImage(slide) {
   return `<img src="${safeText(file)}" alt="${safeText(displayText(slide?.text) || 'Article slide')}">`
 }
 
+// Some copied reels begin with black frames, so a paused <video> without a
+// poster image shows a black preview until the visitor presses play. Once the
+// metadata is in, step a fraction of a second in so a real frame is displayed.
+function revealFirstFrame(video) {
+  if (!video || video.dataset.frameRevealed === '1' || video.getAttribute('poster')) return
+  const stamp = () => {
+    if (video.dataset.frameRevealed === '1') return
+    video.dataset.frameRevealed = '1'
+    try {
+      if (!video.currentTime && Number.isFinite(video.duration) && video.duration > 0.6) video.currentTime = 0.25
+    } catch { /* seeking is best-effort */ }
+  }
+  if (video.readyState >= 1) stamp()
+  else video.addEventListener('loadedmetadata', stamp, { once: true })
+}
+
 // Only one reel plays at a time: starting one pauses every other player on the
 // page, so the journal never becomes a wall of simultaneous videos.
 function pauseOtherReels(except) {
@@ -1028,6 +1074,7 @@ function autoplayReel(root = document) {
   for (const video of root.querySelectorAll('video[data-reel]')) {
     if (video.dataset.reelWired === '1') continue
     video.dataset.reelWired = '1'
+    revealFirstFrame(video)
     video.addEventListener('play', () => pauseOtherReels(video))
     // Remember where the visitor was reading if they scroll away mid-reel.
     if ('IntersectionObserver' in window) {
@@ -1251,7 +1298,7 @@ function feedCardHTML(carousel) {
   if (source?.url) firstSlide.fallback = source.url
   const counterText = (index = 0) => `${String(index + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`
   return `<a class="article-card" href="#article/${safeText(carousel.id)}" data-article-id="${safeText(carousel.id)}" data-article-alias="${safeText(articleAlias(carousel))}" data-read-time="${safeText(readTime(carousel))}">
-    ${chips}<div class="article-cover" data-index="0" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${counterText(0)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
+    ${chips}<div class="article-cover" data-index="0" data-slides="${encodeURIComponent(JSON.stringify(slides.map((s) => s.file).filter(Boolean)))}" data-kinds="${encodeURIComponent(JSON.stringify(slides.map((s) => (isVideoSlide(s) ? 'video' : 'image'))))}" data-sources="${encodeURIComponent(JSON.stringify(slides.map((s) => (carousel.video_sources || []).find((v) => v.slide === s.id)?.url || '')))}" data-posters="${encodeURIComponent(JSON.stringify(slides.map((s) => s.poster || '')))}">${nav}<span class="cover-slide">${articleImage(firstSlide)}</span>${isVideoSlide(firstSlide) ? `<span class="reel-cover-controls">${reelControlsHTML()}</span>` : ''}<span class="article-count">${counterText(0)}</span><span class="article-open">Open story ↗</span></div><span class="card-read-time">${readTime(carousel)}</span>
   </a>`
 }
 
@@ -1284,6 +1331,7 @@ function flipCover(cover, dir) {
   if (!files.length) return false
   const kinds = JSON.parse(decodeURIComponent(cover.dataset.kinds || '[]'))
   const sources = JSON.parse(decodeURIComponent(cover.dataset.sources || '[]'))
+  const posters = JSON.parse(decodeURIComponent(cover.dataset.posters || '[]'))
   const index = (Number(cover.dataset.index || 0) + dir + files.length) % files.length
   cover.dataset.index = index
   const kind = kinds[index] || (/\.mp4$/i.test(files[index] || '') ? 'video' : 'image')
@@ -1292,7 +1340,7 @@ function flipCover(cover, dir) {
   // frame stays on screen until the new one is ready, so the cover never
   // flashes black or re-lays out while navigating.
   const holder = document.createElement('div')
-  holder.innerHTML = articleImage({ file: files[index], kind, fallback: sources[index], text: '' })
+  holder.innerHTML = articleImage({ file: files[index], kind, fallback: sources[index], poster: posters[index] || '', text: '' })
   const next = holder.firstElementChild
   const slideBox = cover.querySelector('.cover-slide')
   const commit = () => {
@@ -1482,8 +1530,15 @@ async function loadCarouselFeed() {
       renderMembersFeedState()
       return
     }
-    // IG-synced entries live under /media/...; the poller diffs just those.
-    __echoshiftersIgIds = new Set(carousels.filter((c) => String(c.directory || '').startsWith('/media/')).map((c) => c.id))
+    // The poller compares the raw Instagram index ids against what the feed
+    // already shows. A merged entry may carry the static copy's id with the
+    // IG post id in `post.media_id`, so both count as "already shown" —
+    // otherwise every static copy of an IG post looked like a new story.
+    __echoshiftersIgIds = new Set()
+    for (const c of carousels) {
+      __echoshiftersIgIds.add(String(c.id))
+      if (c.post?.media_id) __echoshiftersIgIds.add(String(c.post.media_id))
+    }
     if (!carousels.length) throw new Error('No carousel data')
     window.__echoshiftersCarousels = carousels.map(withInstagramCover)
     window.__echoshiftersGetCaption = getCaption
@@ -1708,8 +1763,11 @@ async function pollInstagramFeed() {
     if (!data || !Array.isArray(data.carousels)) return
     const carousels = data.carousels
     if (!carousels.length) return
-    const ids = new Set(carousels.map((c) => c.id))
+    const ids = new Set(carousels.map((c) => String(c.id)))
     // Only a genuinely new post is news; removals are picked up on the next load.
+    // The first poll after a fresh load can race with the initial feed load —
+    // until the feed knows what is shown, there is nothing to compare against.
+    if (!__echoshiftersIgIds.size) { __echoshiftersIgIds = ids; return }
     const hasNew = [...ids].some((id) => !__echoshiftersIgIds.has(id))
     __echoshiftersIgIds = ids
     if (!hasNew || !isFeedView) return
@@ -1947,13 +2005,6 @@ function renderAuth() {
     button.textContent = 'Log In / Sign Up'
     button.onclick = () => openAuth()
     authControls.appendChild(button)
-    // The Clerk team's sign-up also has an internal "Already have an account? Sign in" link,
-    // which can navigate oddly inside a modal. Our tabs handle both directions cleanly, so the
-    // whole flow stays inside the same popup and never leaves the page.
-    const switchHint = document.createElement('p')
-    switchHint.className = 'auth-switch-hint'
-    switchHint.textContent = "New here? You'll get the sign-up form first."
-    authControls.appendChild(switchHint)
   }
 }
 
@@ -1979,7 +2030,8 @@ function showToast(message) {
 
 renderAuth()
 loadClerk().then((loadedClerk) => {
-  if (!loadedClerk) return
+  clerkReady = true
+  if (!loadedClerk) { handleRoute(); return }
   renderAuth()
   // Clerk fires this listener on EVERY session update (token refresh, focus,
   // tab visibility, …), not only on sign-in/sign-out. Re-routing on every
@@ -1987,6 +2039,12 @@ loadClerk().then((loadedClerk) => {
   // typing (e.g. the contact form, which is public and used while signed
   // out). Only re-route when the signed-in identity actually changed.
   let lastUserId = loadedClerk.user?.id || null
+  // On phones, Clerk signs in via a redirect back to the site: the page loads
+  // and renders BEFORE Clerk has restored the session, so a gated route shows
+  // the "checking your membership" state. Re-route now that the session is
+  // known — but only when that state is on screen (or the user just became
+  // known), so a public page with typed form text is never re-rendered.
+  if (loadedClerk.user || document.querySelector('.loading-members')) handleRoute()
   loadedClerk.addListener(({ user }) => {
     if (user) closeAuth()
     renderAuth()

@@ -261,6 +261,8 @@ export async function runSync(options = {}) {
   const upgraded = []
   // Existing posts whose caption/encoding was refreshed from Instagram this run.
   const synced = []
+  // Copied reels that received their Instagram cover as a poster this run.
+  const postered = []
 
   let ingestedCount = 0
 
@@ -297,11 +299,20 @@ export async function runSync(options = {}) {
         if (current.caption_text !== captionText) {
           current.caption_text = captionText
           captionTouched = true
-          // The first slide's text is the reader-facing title.
+          // The first slide's text is the reader-facing title (posts: the
+          // overlay on the first slide; reels: the text on the first frame,
+          // which the caption's first sentence carries).
           const firstSlide = (current.slides || [])[0]
-          if (firstSlide && firstSlide.kind !== 'video') firstSlide.text = titleFromCaption(captionText, itemId)
+          if (firstSlide) firstSlide.text = titleFromCaption(captionText, itemId)
         } else if (repairMojibake(current.caption_text) !== current.caption_text) {
           current.caption_text = repairMojibake(current.caption_text)
+          captionTouched = true
+        }
+        // Older syncs stored a bare 120-character slice of the caption as the
+        // title; upgrade it to the complete first sentence once.
+        const oldTitle = String((current.slides || [])[0]?.text || '')
+        if (oldTitle.length >= 100 && /[A-Za-z]$/.test(oldTitle)) {
+          (current.slides || [])[0].text = titleFromCaption(captionText, itemId)
           captionTouched = true
         }
         if (captionTouched) {
@@ -339,6 +350,22 @@ export async function runSync(options = {}) {
           relinked.push(itemId)
         }
       }
+      // Copied reels saved before posters existed get their Instagram cover as
+      // a poster now: some reels start with black frames and a paused <video>
+      // without a poster looks black on phones. One extra API call per reel,
+      // only until the poster is stored.
+      const firstSlide = (current.slides || [])[0]
+      if (String(item.media_type).toUpperCase() === 'VIDEO' && firstSlide && /\/.mp4$/i.test(String(firstSlide.file || '')) && !firstSlide.poster && Date.now() - startedAt < maxMs - 1500) {
+        try {
+          const details = await fetchIgMedia(item.id, token)
+          const thumbUrl = details && !details.error ? details.thumbnail_url : ''
+          if (thumbUrl) {
+            const posterFile = await ingestFile(thumbUrl, mediaKey(itemId, 1, 'IMAGE', 'IMAGE'), 'image/jpeg')
+            firstSlide.poster = posterFile
+            postered.push(itemId)
+          }
+        } catch { /* next run tries again */ }
+      }
       continue
     }
     // Time budget is only checked between items: an ingest already in flight
@@ -371,7 +398,7 @@ export async function runSync(options = {}) {
   // Instagram's media list is the only source we have. When the account holds
   // more media than the list exposes (for example a hand-made reel the API
   // does not return), say so instead of pretending everything was imported.
-  if (relinked.length || synced.length) await writeIndex(existing)
+  if (relinked.length || synced.length || postered.length) await writeIndex(existing)
   const mediaCount = await fetchAccountMediaCount(userId, token)
   const missingFromList = mediaCount !== null && listIsComplete && mediaCount > allItems.length ? mediaCount - allItems.length : 0
 
@@ -385,6 +412,8 @@ export async function runSync(options = {}) {
     relinked,
     // Existing posts whose caption/title changed on Instagram (or was repaired).
     synced_captions: synced,
+    // Copied reels that got an Instagram cover poster (black-first-frame fix).
+    postered,
     pruned,
     failed,
     // Posts a tombstone is hiding although they are not provably deleted.
@@ -442,13 +471,16 @@ async function fetchPageWithRetry(url, { maxAttempts = 3, maxWaitMs = 25000 } = 
   return { ok: false, error: lastError || { message: 'request failed' }, data: {} }
 }
 
-// The reader-facing title of a synced post: the first caption line that is not
-// a category heading ("SCIENCE:") and not boilerplate ("Follow @…"), short
-// enough for a headline. Mirrors bestTitle() on the site.
+// The reader-facing title of a synced post (the text shown as the headline):
+// the first caption sentence — for a reel this is the big text on the first
+// frame, for an image post the headline — skipping the category heading
+// ("SCIENCE:") and boilerplate ("Follow @…"). Mirrors bestTitle() on the site.
 function titleFromCaption(caption, fallbackId) {
   const lines = String(caption || '').replace(/\r\n?/g, '\n').split('\n').map((line) => line.trim()).filter(Boolean)
   const line = lines.find((l) => !/^[A-Z][A-Z0-9 &+'\/\-]{2,40}:$/.test(l) && !/^follow\b/i.test(l))
-  return (line || `Instagram post · ${fallbackId}`).slice(0, 120)
+  if (!line) return `Instagram post · ${fallbackId}`
+  const match = line.match(/^.+?[.!?](?=\s|$)/)
+  return (match ? match[0] : line).trim() || `Instagram post · ${fallbackId}`
 }
 
 // Repairs the characters Instagram captions use (emoji, accented names) when a
@@ -528,19 +560,31 @@ async function ingestMedia(item, token, account, options = {}) {
       // Video: copy it only if it can be served back through /media/ (a Netlify
       // function response is capped at ~6 MB). A larger reel keeps Instagram's
       // own video URL and uses the copied poster as its cover.
+      //
+      // Instagram's thumbnail_url is also saved as a POSTER for copied videos:
+      // some reels begin with black frames, so a paused <video> without a
+      // poster shows a black preview (especially on phones, where the video
+      // does not autoplay). The poster gives every reel a real still cover.
+      const withPoster = (slide, posterFile) => (posterFile ? { ...slide, poster: posterFile } : slide)
+      const posterPromise = posterUrl
+        ? ingestFile(posterUrl, mediaKey(details.id, slideIndex, 'IMAGE', 'IMAGE'), 'image/jpeg').catch(() => '')
+        : Promise.resolve('')
       return ingestFile(child.media_url, key, contentType, { maxBytes: MAX_MEDIA_BYTES })
-        .then((file) => ({ id, kind: 'video', file, text, source: 'copy' }))
-        .catch((error) => {
-          if (!posterUrl) throw error
-          const posterKey = mediaKey(details.id, slideIndex, 'IMAGE', 'IMAGE')
-          return ingestFile(posterUrl, posterKey, 'image/jpeg').then((file) => ({
+        .then(async (file) => {
+          const posterFile = await posterPromise
+          return withPoster({ id, kind: 'video', file, text, source: 'copy' }, posterFile)
+        })
+        .catch(async (error) => {
+          const posterFile = await posterPromise
+          if (!posterFile) throw error
+          return {
             id,
             kind: 'video',
-            file,
+            file: posterFile,
             text,
             source: 'instagram',
             ...(error.code === 'TOO_LARGE' ? { too_large: true } : {}),
-          }))
+          }
         })
     })
   )
