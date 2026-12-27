@@ -5,7 +5,7 @@
 // youtube/* in the existing Netlify Blobs store.
 
 import { getStore } from '@netlify/blobs'
-import { asTimestamp, fetchIgMedia, getIgToken, readDeletedMediaIds } from './ig-utils.mjs'
+import { asTimestamp, fetchIgMedia, getIgToken, readDeletedMediaIds, readIndex } from './ig-utils.mjs'
 import {
   env,
   getValidYouTubeAccessToken,
@@ -116,6 +116,10 @@ export async function readYouTubeSettings() {
   const stored = await store().get(SETTINGS_KEY, { type: 'json' }).catch(() => null)
   return {
     autoPublish: stored ? stored.autoPublish === true : env('YOUTUBE_AUTO_PUBLISH') === '1' || env('YOUTUBE_AUTO_PUBLISH') === 'true',
+    // When automatic publishing was switched on. Automatic publishing only
+    // queues reels published AFTER this moment; older reels are uploaded by
+    // hand from the admin page.
+    autoPublishSince: stored?.autoPublishSince || null,
     last_upload_at: stored?.last_upload_at || null,
     last_attempt_at: stored?.last_attempt_at || null,
     updated_at: stored?.updated_at || null,
@@ -124,8 +128,16 @@ export async function readYouTubeSettings() {
 
 export async function saveYouTubeSettings(settings) {
   const existing = await store().get(SETTINGS_KEY, { type: 'json' }).catch(() => null)
+  const enabled = settings.autoPublish === true
+  const wasEnabled = existing ? existing.autoPublish === true : (env('YOUTUBE_AUTO_PUBLISH') === '1' || env('YOUTUBE_AUTO_PUBLISH') === 'true')
+  // Stamp the activation moment the first time automatic publishing is turned
+  // on (and again after it was off), so only newer reels are auto-posted.
+  let autoPublishSince = settings.autoPublishSince ?? existing?.autoPublishSince ?? null
+  if (enabled && !wasEnabled) autoPublishSince = new Date(nowMs()).toISOString()
+  if (!enabled) autoPublishSince = null
   const next = {
-    autoPublish: settings.autoPublish === true,
+    autoPublish: enabled,
+    autoPublishSince,
     last_upload_at: settings.last_upload_at ?? existing?.last_upload_at ?? null,
     last_attempt_at: settings.last_attempt_at ?? existing?.last_attempt_at ?? null,
     updated_at: new Date(nowMs()).toISOString(),
@@ -358,6 +370,51 @@ export async function uploadPrivateVideoToYouTube({ bytes, title, description, c
   }
 }
 
+// Sets the video's custom thumbnail to the given JPEG/PNG bytes.
+// Uses the thumbnails.set endpoint, which the upload OAuth scope covers.
+async function setYouTubeThumbnail(videoId, bytes, contentType = 'image/jpeg', accessToken) {
+  const token = accessToken || await getAccessTokenForUpload()
+  const url = `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${encodeURIComponent(videoId)}&uploadType=media`
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
+    body: bytes,
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    const error = new Error(`YouTube thumbnail upload failed (${response.status})${body?.error?.message ? `: ${body.error.message}` : ''}.`)
+    error.status = response.status
+    throw error
+  }
+  return true
+}
+
+// Finds the poster image (the first frame) for a reel: the poster the sync
+// saved in the mirror, or Instagram's own thumbnail. Returns null when neither
+// is available (the upload then keeps YouTube's default frame).
+async function findReelPosterBytes(mediaId, details) {
+  const entry = (await readIndex().catch(() => [])).find((e) => String(e.id) === String(mediaId) || String(e.post?.media_id || '') === String(mediaId))
+  const slide = entry?.slides?.[0] || null
+  const posterUrl = slide?.poster || (/\.jpe?g$/i.test(String(slide?.file || '')) ? slide.file : '')
+  const candidates = []
+  if (posterUrl) candidates.push(posterUrl)
+  if (details?.thumbnail_url) candidates.push(details.thumbnail_url)
+  for (const url of candidates) {
+    try {
+      if (String(url).startsWith('/media/')) {
+        const buf = await store().get(String(url).slice('/media/'.length), { type: 'arrayBuffer' })
+        if (buf && buf.byteLength) return { bytes: new Uint8Array(buf), contentType: 'image/jpeg' }
+      } else if (/^https?:\/\//i.test(url)) {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15000) })
+        if (!response.ok) continue
+        const buf = await response.arrayBuffer()
+        if (buf.byteLength) return { bytes: new Uint8Array(buf), contentType: response.headers.get('content-type') || 'image/jpeg' }
+      }
+    } catch { /* try the next candidate */ }
+  }
+  return null
+}
+
 // Failed uploads are retried on the same 30-minute cadence as successful ones.
 function retryDelayMs() {
   return UPLOAD_SPACING_MS
@@ -464,12 +521,27 @@ async function processOneRecord(record, options = {}) {
       privacyError.retryable = false
       throw privacyError
     }
+    // Custom thumbnail = the first frame of the reel (the poster the sync saved,
+    // or Instagram's cover). Without it YouTube picks an arbitrary frame.
+    let thumbnailSet = false
+    try {
+      const poster = await findReelPosterBytes(mediaId, details)
+      if (poster) {
+        await setYouTubeThumbnail(uploaded.videoId, poster.bytes, poster.contentType, options.accessToken)
+        thumbnailSet = true
+      }
+    } catch (error) {
+      // The video itself uploaded fine; a thumbnail failure must not mark the
+      // upload as failed (YouTube would still have the video). Remember it.
+      working = await writeRecord({ ...working, thumbnail_error: String((error && error.message) || error).slice(0, 300) })
+    }
     const done = await writeRecord({
       ...working,
       youtube_video_id: uploaded.videoId,
       status: 'uploaded',
       privacy_status: uploaded.privacyStatus || YOUTUBE_PRIVACY_STATUS,
       uploaded_at: new Date(nowMs()).toISOString(),
+      thumbnail_set: thumbnailSet,
       last_error: '',
       next_retry_at: '',
       permanent_failure: false,
@@ -516,16 +588,17 @@ export async function processYouTubeQueue(options = {}) {
   if (!settings.autoPublish && !options.force) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
   const itemById = new Map((options.items || []).map((item) => [String(item.id), item]))
   const records = await readYouTubeRecords()
-  // Rotate: never-attempted Reels first, then the ones attempted longest ago.
-  // This stops one permanently failing Reel from blocking the whole queue on
-  // every 30-minute slot.
+  // Order: OLDEST REEL FIRST (by when it was posted to Instagram), so the
+  // channel fills chronologically from the first reel to the newest.
+  // Records without a timestamp sink to the end.
   const pending = records
     .filter((record) => record.status === 'queued' || record.status === 'failed' || record.status === 'uploading')
+    .filter((record) => !options.targetId || String(record.instagram_media_id) === String(options.targetId))
     .sort((a, b) => {
-      const at = asTimestamp(a.last_attempt_at || '')
-      const bt = asTimestamp(b.last_attempt_at || '')
-      if (!at && bt) return -1
-      if (at && !bt) return 1
+      const at = asTimestamp(a.instagram_timestamp || a.created_at || '')
+      const bt = asTimestamp(b.instagram_timestamp || b.created_at || '')
+      if (!at && bt) return 1
+      if (at && !bt) return -1
       return at - bt
     })
   const processed = []
@@ -534,9 +607,10 @@ export async function processYouTubeQueue(options = {}) {
   // Pace uploads: at most one attempt every 30 minutes, whether it succeeds or
   // fails. The slot time is persisted in settings so restarts/scheduled runs
   // respect the same window. Failed and quota-waiting records are retried on
-  // the next 30-minute slot without any manual reset.
+  // the next 30-minute slot without any manual reset. A manual post (targetId)
+  // skips the spacing: the operator asked for this reel right now.
   const lastAttemptMs = asTimestamp(settings.last_attempt_at || settings.last_upload_at || '')
-  const spacing = options.ignoreSpacing ? 0 : UPLOAD_SPACING_MS
+  const spacing = options.ignoreSpacing || options.targetId ? 0 : UPLOAD_SPACING_MS
   const windowOpen = !lastAttemptMs || nowMs() - lastAttemptMs >= spacing
   if (!windowOpen) {
     const nextAt = new Date(lastAttemptMs + spacing).toISOString()
@@ -578,6 +652,104 @@ export async function retryYouTubeUpload(mediaId, options = {}) {
   return { ok: false, status: 502, error: outcome.error || outcome.skipped || 'Retry failed.', record: outcome.record || null }
 }
 
+// Manual "post this reel now" — step 1: finds the reel on the website (mirror
+// index), creates a queued record if none exists (or resets a failed one), and
+// returns it. The actual upload runs in the background worker with
+// targetId = the reel id (see processYouTubeQueue), so it never races the
+// synchronous function's time limit.
+export async function prepareReelForUpload(mediaId) {
+  const id = String(mediaId || '').trim()
+  if (!id) return { ok: false, status: 400, error: 'Missing reel id.' }
+  const entry = (await readIndex().catch(() => [])).find((e) => String(e.id) === id || String(e.post?.media_id || '') === id)
+  if (!entry) return { ok: false, status: 404, error: 'Reel not found on the website.' }
+  const isReel = String(entry.media_type || '').toUpperCase() === 'VIDEO' || (entry.slides || []).some((s) => s && s.kind === 'video')
+  if (!isReel) return { ok: false, status: 400, error: 'That post is not a reel.' }
+  const existing = await readRecord(entry.id)
+  if (existing?.status === 'uploaded' && existing.youtube_video_id) return { ok: false, status: 409, error: 'This Reel is already uploaded.', record: existing }
+  if (existing?.status === 'queued' || existing?.status === 'uploading') return { ok: true, status: 200, record: existing }
+  if (existing) await store().delete(keyFor(entry.id)).catch(() => {})
+  const videoSource = (entry.video_sources || [])[0]
+  const item = {
+    id: entry.id,
+    caption: entry.caption_text || '',
+    media_type: 'VIDEO',
+    media_url: entry.media_url || videoSource?.url || '',
+    timestamp: entry.timestamp || '',
+    permalink: entry.permalink || '',
+  }
+  const queued = await queueReelForYouTube(item, { deletedIds: [] })
+  if (!queued.queued) return { ok: false, status: 409, error: `Could not queue the reel (${queued.reason}).`, record: queued.record || null }
+  return { ok: true, status: 200, record: queued.record }
+}
+
+// Manual "post this reel now": finds the reel on the website (mirror index),
+// creates a queued record if none exists, then uploads it immediately (no
+// 30-minute spacing, no retry backoff). Used by the admin page's per-reel
+// "Post to YouTube" button. Returns { ok, record } or { ok:false, error }.
+export async function postReelNow(mediaId, options = {}) {
+  const id = String(mediaId || '').trim()
+  if (!id) return { ok: false, status: 400, error: 'Missing reel id.' }
+  const entry = (await readIndex().catch(() => [])).find((e) => String(e.id) === id || String(e.post?.media_id || '') === id)
+  if (!entry) return { ok: false, status: 404, error: 'Reel not found on the website.' }
+  const isReel = String(entry.media_type || '').toUpperCase() === 'VIDEO' || (entry.slides || []).some((s) => s && s.kind === 'video')
+  if (!isReel) return { ok: false, status: 400, error: 'That post is not a reel.' }
+  const existing = await readRecord(entry.id)
+  if (existing?.status === 'uploaded' && existing.youtube_video_id) return { ok: false, status: 409, error: 'This Reel is already uploaded.', record: existing }
+  const videoSource = (entry.video_sources || [])[0]
+  const item = {
+    id: entry.id,
+    caption: entry.caption_text || '',
+    media_type: 'VIDEO',
+    media_url: entry.media_url || videoSource?.url || '',
+    timestamp: entry.timestamp || '',
+    permalink: entry.permalink || '',
+  }
+  let record = existing
+  if (!record || record.status === 'failed' || record.status === 'uploaded') {
+    if (record) await store().delete(keyFor(entry.id)).catch(() => {})
+    const queued = await queueReelForYouTube(item, { deletedIds: [] })
+    if (!queued.queued && queued.reason !== 'already-queued') return { ok: false, status: 409, error: `Could not queue the reel (${queued.reason}).`, record: queued.record || null }
+    record = queued.record || (await readRecord(entry.id))
+  }
+  if (!record) return { ok: false, status: 500, error: 'Could not create the upload record.' }
+  const outcome = await processOneRecord(record, { ...options, force: true, instagramItem: item })
+  if (outcome.status === 'uploaded') return { ok: true, status: 200, record: outcome.record }
+  return { ok: false, status: 502, error: outcome.error || outcome.skipped || 'Upload failed.', record: outcome.record || null }
+}
+
+// Removes "uploaded" records whose YouTube video no longer exists (e.g. the
+// operator deleted the videos in YouTube Studio). Records whose video is still
+// live are kept. Returns { checked, removed, kept, error? }.
+export async function reconcileUploadedYouTubeRecords(options = {}) {
+  const { getValidYouTubeAccessToken } = await import('./youtube-auth.mjs')
+  let accessToken = options.accessToken
+  if (!accessToken) {
+    try { accessToken = (await getValidYouTubeAccessToken()).accessToken } catch (error) { return { checked: 0, removed: [], kept: [], error: String((error && error.message) || error) } }
+  }
+  const records = await readYouTubeRecords()
+  const uploaded = records.filter((record) => record.status === 'uploaded' && record.youtube_video_id)
+  const removed = []
+  const kept = []
+  // YouTube's videos.list accepts up to 50 ids per call.
+  for (let i = 0; i < uploaded.length; i += 50) {
+    const chunk = uploaded.slice(i, i + 50)
+    const ids = chunk.map((r) => r.youtube_video_id).join(',')
+    const response = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=${encodeURIComponent(ids)}`, { headers: { authorization: `Bearer ${accessToken}` } })
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}))
+      return { checked: i, removed, kept, error: `YouTube API error ${response.status}${body?.error?.message ? `: ${body.error.message}` : ''}` }
+    }
+    const body = await response.json().catch(() => ({}))
+    const live = new Set((body.items || []).map((it) => String(it.id)))
+    for (const record of chunk) {
+      if (live.has(String(record.youtube_video_id))) { kept.push(record.instagram_media_id); continue }
+      await store().delete(keyFor(record.instagram_media_id)).catch(() => {})
+      removed.push({ instagram_media_id: record.instagram_media_id, youtube_video_id: record.youtube_video_id })
+    }
+  }
+  return { checked: uploaded.length, removed, kept }
+}
+
 export async function runYouTubePublishingPass(options = {}) {
   const settings = await readYouTubeSettings()
   if (!settings.autoPublish && !options.force) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
@@ -602,6 +774,8 @@ export function publicYouTubeRecord(record) {
     retry_count: Number(record.retry_count) || 0,
     attempts: Number(record.attempts) || 0,
     next_retry_at: record.next_retry_at || '',
+    thumbnail_set: record.thumbnail_set === true,
+    instagram_timestamp: record.instagram_timestamp || '',
   }
 }
 

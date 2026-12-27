@@ -436,8 +436,20 @@ export async function runSync(options = {}) {
       const { queueReelsFromItems, readYouTubeSettings } = await import('./youtube-publish.mjs')
       const settings = await readYouTubeSettings()
       if (settings.autoPublish) {
-        const queued = await queueReelsFromItems(items, { deletedIds: await readDeletedMediaIds() })
-        responseBody.youtube = { queued: queued.queued || [], skipped: queued.skipped || [], errors: queued.errors || [] }
+        // Only reels that are actually ON THE WEBSITE (present in the mirror
+        // index) are considered — a reel the site does not show is never posted
+        // to YouTube. And automatic publishing only picks up reels published
+        // AFTER it was switched on; older reels are published by hand from the
+        // admin page.
+        const websiteReelIds = new Set((existing || []).filter((e) => String(e.media_type || '').toUpperCase() === 'VIDEO').map((e) => String(e.id)))
+        const sinceMs = asTimestamp(settings.autoPublishSince || '')
+        const websiteReels = items.filter((item) => {
+          if (!websiteReelIds.has(String(item.id))) return false
+          if (sinceMs && asTimestamp(item.timestamp) && asTimestamp(item.timestamp) < sinceMs - 60_000) return false
+          return true
+        })
+        const queued = await queueReelsFromItems(websiteReels, { deletedIds: await readDeletedMediaIds() })
+        responseBody.youtube = { queued: queued.queued || [], skipped: queued.skipped || [], errors: queued.errors || [], auto_publish_since: settings.autoPublishSince || null }
       } else {
         responseBody.youtube = { skipped: 'automatic-publishing-disabled', queued: [], errors: [] }
       }

@@ -6,19 +6,24 @@
 // account, so the admin page has its own password. Responses never include
 // OAuth tokens or client secrets.
 
+import { readIndex } from './_shared/ig-utils.mjs'
 import { authorizeAdmin, checkAdminPassword, issueAdminToken, isAdminConfigured } from './_shared/admin-auth.mjs'
 import { env, getYouTubeConnection, publicConnectionStatus, youtubeStore } from './_shared/youtube-auth.mjs'
 import {
   clearPendingYouTubeRecords,
   clearStaleYouTubeLocks,
   deleteAllUploadedYouTubeVideos,
+  postReelNow,
+  prepareReelForUpload,
   publicYouTubeRecord,
   readYouTubeRecords,
   readYouTubeSettings,
+  reconcileUploadedYouTubeRecords,
   resetFailedYouTubeRecords,
   retryYouTubeUpload,
   saveYouTubeSettings,
   youtubeRecordsSummary,
+  youtubeTitleFromCaption,
 } from './_shared/youtube-publish.mjs'
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
@@ -77,19 +82,53 @@ async function readLockSummary() {
   }
 }
 
-async function triggerPublishingWorker(request) {
+async function triggerPublishingWorker(request, targetId = '') {
   const base = new URL(request.url).origin || 'https://echoshifters.com'
   const secret = env('IG_SYNC_TOKEN') || ''
   if (!secret) return { triggered: false, error: 'IG_SYNC_TOKEN is not configured.' }
   try {
     const response = await fetch(`${base}/.netlify/functions/youtube-publish-background`, {
       method: 'POST',
-      headers: { 'x-youtube-worker-trigger': secret },
+      headers: { 'x-youtube-worker-trigger': secret, ...(targetId ? { 'x-youtube-target': String(targetId) } : {}) },
     })
     return { triggered: response.status >= 200 && response.status < 300, status: response.status }
   } catch (error) {
     return { triggered: false, error: String((error && error.message) || error) }
   }
+}
+
+// Every reel currently on the website (the mirrored IG reels), oldest first,
+// with its YouTube upload state — the manual "post this one" list.
+async function websiteReelsWithState(records) {
+  const byId = new Map(records.map((r) => [String(r.instagram_media_id), r]))
+  const index = await readIndex().catch(() => [])
+  const reels = index.filter((entry) => String(entry.media_type || '').toUpperCase() === 'VIDEO' || (entry.slides || []).some((s) => s && s.kind === 'video'))
+  return reels
+    .map((entry) => {
+      const record = byId.get(String(entry.id)) || null
+      const caption = String(entry.caption_text || '')
+      return {
+        instagram_media_id: String(entry.id),
+        title: record?.title || youtubeTitleFromCaption(caption, `EchoShifters Reel ${entry.id}`),
+        caption: caption.slice(0, 300),
+        instagram_timestamp: entry.timestamp || entry.created_at || '',
+        topic: entry.topic || '',
+        permalink: entry.permalink || '',
+        poster: entry.slides?.[0]?.poster || entry.slides?.[0]?.file || '',
+        status: record?.status || 'not-uploaded',
+        youtube_video_id: record?.youtube_video_id || '',
+        uploaded_at: record?.uploaded_at || '',
+        last_error: record?.last_error || '',
+        thumbnail_set: record?.thumbnail_set === true,
+      }
+    })
+    .sort((a, b) => {
+      const at = Date.parse(a.instagram_timestamp || '') || 0
+      const bt = Date.parse(b.instagram_timestamp || '') || 0
+      if (!at && bt) return 1
+      if (at && !bt) return -1
+      return at - bt
+    })
 }
 
 export default async (request) => {
@@ -127,6 +166,7 @@ export default async (request) => {
       ok: true,
       connection: publicConnectionStatus(connection),
       publishing_enabled: settings.autoPublish === true,
+      auto_publish_since: settings.autoPublishSince || null,
       last_upload_at: settings.last_upload_at || null,
       last_attempt_at: settings.last_attempt_at || null,
       next_upload_at: nextUploadAt,
@@ -138,6 +178,9 @@ export default async (request) => {
       uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
       failed: publicRecords.filter((record) => record.status === 'failed'),
       queued: publicRecords.filter((record) => record.status === 'queued' || record.status === 'uploading'),
+      // All reels on the website, oldest first, with their YouTube state — the
+      // admin page's manual "post this reel" list.
+      website_reels: await websiteReelsWithState(records),
     })
   }
 
@@ -157,7 +200,27 @@ export default async (request) => {
     // admin request is short-lived, so the actual upload runs in the
     // background worker (up to 15 minutes on Netlify).
     if (settings.autoPublish) await triggerPublishingWorker(request)
-    return json({ ok: true, publishing_enabled: settings.autoPublish, settings })
+    return json({ ok: true, publishing_enabled: settings.autoPublish, auto_publish_since: settings.autoPublishSince || null, settings })
+  }
+
+  if (action === 'post-now') {
+    // Manual upload of one specific reel from the admin page, right now:
+    // queue its record and start the background worker with this reel as the
+    // target (no 30-minute spacing, no queue ordering) — the admin page polls
+    // for the result.
+    const mediaId = String(body.media_id || body.instagram_media_id || '').trim()
+    if (!mediaId) return json({ ok: false, error: 'missing-media-id' }, 400)
+    const prepared = await prepareReelForUpload(mediaId)
+    if (!prepared.ok) return json({ ok: false, error: prepared.error || 'Could not prepare the upload.', record: prepared.record ? normalizeRecord(prepared.record) : null }, prepared.status || 400)
+    const triggered = await triggerPublishingWorker(request, mediaId)
+    return json({ ok: true, started: Boolean(triggered.triggered), triggered, record: normalizeRecord(prepared.record) })
+  }
+
+  if (action === 'reconcile-uploaded') {
+    // Drop "uploaded" records whose YouTube video no longer exists (videos were
+    // deleted in YouTube Studio), so those reels appear as not uploaded again.
+    const result = await reconcileUploadedYouTubeRecords()
+    return json({ ok: !result.error, ...result }, result.error ? 502 : 200)
   }
 
   if (action === 'retry') {
@@ -222,11 +285,13 @@ export default async (request) => {
       ok: true,
       connection: publicConnectionStatus(connection),
       publishing_enabled: settings.autoPublish === true,
+      auto_publish_since: settings.autoPublishSince || null,
       summary: youtubeRecordsSummary(records),
       records: publicRecords,
       uploaded: publicRecords.filter((record) => record.status === 'uploaded'),
       failed: publicRecords.filter((record) => record.status === 'failed'),
       queued: publicRecords.filter((record) => record.status === 'queued' || record.status === 'uploading'),
+      website_reels: await websiteReelsWithState(records),
     })
   }
 

@@ -28,9 +28,12 @@ export default async (request) => {
   const authOk = authorized(request)
   await recordRun({ stage: 'start', auth: authOk, method: request.method })
   if (!authOk) return new Response('Unauthorized', { status: 401 })
+  // A manual "post this reel now" request names the reel to upload; it is
+  // processed immediately (no 30-minute spacing) instead of the queue head.
+  const targetId = String(request.headers.get('x-youtube-target') || '').trim()
   try {
-    const result = await processYouTubeQueue({ maxMs: 13 * 60 * 1000 })
-    await recordRun({ stage: 'done', auth: true, processed: result.processed?.length || 0, failed: result.failed?.length || 0, remaining: result.remaining || 0, skipped: result.skipped || '' })
+    const result = await processYouTubeQueue({ maxMs: 13 * 60 * 1000, ...(targetId ? { targetId } : {}) })
+    await recordRun({ stage: 'done', auth: true, target: targetId || '', processed: result.processed?.length || 0, failed: result.failed?.length || 0, remaining: result.remaining || 0, skipped: result.skipped || '' })
     console.log(`[youtube-publish-background] processed=${result.processed?.length || 0} failed=${result.failed?.length || 0} remaining=${result.remaining || 0}${result.skipped ? ` skipped=${result.skipped}` : ''}`)
     return new Response(JSON.stringify(result), { status: 200, headers: { 'content-type': 'application/json' } })
   } catch (error) {

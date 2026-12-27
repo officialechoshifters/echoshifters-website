@@ -6,11 +6,11 @@
 .youtube-admin-card h2{font-size:25px;letter-spacing:-.04em;line-height:1.1;margin:0 0 12px}
 .youtube-admin-card .actions{margin-top:18px}
 .youtube-admin-status{font-weight:700;margin:0 0 8px;color:var(--muted)}
-.youtube-admin-status.is-connected{color:var(--lime)}
+.youtube-admin-status.is-connected{color:var(--accent-soft)}
 .youtube-admin-note{color:var(--muted);font-size:13px;margin:0}
 .youtube-admin-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
 .youtube-admin-stat{display:flex;flex-direction:column;gap:3px}
-.youtube-admin-stat b{font-size:27px;color:var(--lime)}
+.youtube-admin-stat b{font-size:27px;color:var(--accent-soft)}
 .youtube-admin-stat span{font:10px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
 .youtube-admin-record{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
 .youtube-admin-record:first-of-type{border-top:0;padding-top:0}
@@ -159,3 +159,28 @@
 
 /* Hidden slide counter (single-slide reels show no counter) */
 .slide-label[hidden]{display:none}
+
+/* YouTube admin: manual reel list (oldest first) */
+.youtube-admin-page .youtube-admin-card+.youtube-admin-card{margin-top:18px}
+.youtube-reel-count{font:11px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-left:8px;font-weight:400}
+.youtube-admin-warn{color:var(--orange)!important}
+.youtube-admin-subhead{font:11px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:18px 0 4px}
+.youtube-reel-list{margin-top:16px;display:grid;gap:8px}
+.youtube-reel{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0f1312}
+.youtube-reel[data-status="uploaded"]{border-color:#2b4a47;background:#101a17}
+.youtube-reel[data-status="failed"]{border-color:#ff936d55}
+.youtube-reel-num{font:11px var(--mono);color:var(--muted)}
+.youtube-reel-main{min-width:0;display:grid;gap:3px}
+.youtube-reel-main strong{font-size:14px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.youtube-reel-meta{font-size:11px;color:var(--muted);line-height:1.4}
+.youtube-reel-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.youtube-reel-actions .primary,.youtube-reel-actions .secondary{padding:10px 14px;font-size:13px;white-space:nowrap}
+.youtube-reel-status{font-weight:600}
+.youtube-reel-status.is-uploaded,.youtube-reel-done{color:var(--accent-soft)}
+.youtube-reel-status.is-failed{color:var(--orange)}
+.youtube-reel-status.is-uploading{color:var(--accent-soft)}
+.youtube-reel-status.is-not-uploaded{color:var(--muted)}
+.youtube-reel-done{font-size:12px;font-weight:600;white-space:nowrap}
+.youtube-reel-yt{font-size:12px;color:var(--accent-soft);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.youtube-reel .youtube-admin-error{grid-column:2 / -1;margin:0;font-size:11px}
+@media(max-width:700px){.youtube-reel{grid-template-columns:26px minmax(0,1fr);gap:10px}.youtube-reel-actions{grid-column:2 / -1;justify-content:flex-start}}

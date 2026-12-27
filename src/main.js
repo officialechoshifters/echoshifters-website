@@ -2105,41 +2105,74 @@ function youtubeAdminRecordHTML(record) {
   return `<article class="youtube-admin-record"><div><strong>${title}</strong><p><span>Instagram media ID: ${id}</span> · <span>Status: ${status}</span> · <span>Privacy: ${privacy}</span> ${youtubeId} ${uploaded}</p>${error}</div>${retry}</article>`
 }
 
+// One row of the manual "reels on the website" list.
+function youtubeWebsiteReelHTML(reel, index) {
+  const id = safeText(reel.instagram_media_id)
+  const status = String(reel.status || 'not-uploaded')
+  const statusLabel = status === 'uploaded' ? 'Uploaded' : status === 'failed' ? 'Failed' : status === 'queued' || status === 'uploading' ? 'Uploading…' : 'Not uploaded'
+  const date = reel.instagram_timestamp ? new Date(reel.instagram_timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
+  const yt = reel.youtube_video_id ? `<a class="youtube-reel-yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(reel.youtube_video_id)}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>` : ''
+  const error = reel.last_error ? `<p class="youtube-admin-error">${safeText(reel.last_error)}</p>` : ''
+  const action = status === 'uploaded'
+    ? `<span class="youtube-reel-done">✓ ${safeText((reel.uploaded_at || '').slice(0, 10))}</span>${yt}`
+    : `<button class="primary youtube-reel-post" type="button" data-media-id="${id}" ${status === 'queued' || status === 'uploading' ? 'disabled' : ''}>${status === 'failed' ? 'Try again' : 'Post to YouTube'} →</button>`
+  return `<article class="youtube-reel" data-status="${safeText(status)}">
+    <span class="youtube-reel-num">${index + 1}</span>
+    <span class="youtube-reel-main"><strong>${safeText(reel.title || id)}</strong><span class="youtube-reel-meta">${safeText(date)}${reel.topic ? ` · ${safeText(reel.topic)}` : ''} · <span class="youtube-reel-status is-${safeText(status)}">${safeText(statusLabel)}</span></span>${error}</span>
+    <span class="youtube-reel-actions">${action}</span>
+  </article>`
+}
+
 function youtubeAdminHTML(payload) {
   const connection = payload.connection || {}
   const summary = payload.summary || {}
   const uploaded = payload.uploaded || []
   const failed = payload.failed || []
   const queued = payload.queued || []
+  const websiteReels = Array.isArray(payload.website_reels) ? payload.website_reels : []
   const connected = Boolean(connection.connected)
   const publishing = Boolean(payload.publishing_enabled)
   const connectHref = `/.netlify/functions/youtube-connect?admin_token=${encodeURIComponent(adminToken())}`
   const connectionText = connected ? 'Connected' : connection.needs_reconnect ? 'Reconnect required' : 'Not connected'
+  const uploadedCount = websiteReels.filter((r) => r.status === 'uploaded').length
+  const totalReels = websiteReels.length
   return `<section class="page-view active youtube-admin-page">
     <a class="back-link" href="#page/articles">← Back to the journal</a>
     <div class="eyebrow">Admin · Publishing</div>
     <h1>YouTube<br><em>Reels.</em></h1>
-    <p class="page-lead">Reels detected by the existing Instagram sync are downloaded and uploaded to YouTube as public videos, at most one every 30 minutes. No image posts or carousels are queued.</p>
+    <p class="page-lead">Upload each reel on the website to YouTube as a Short, one by one, oldest first. When all of them are up, switch automatic publishing on: from then on a new reel goes to YouTube as soon as it appears on the website.</p>
     <div class="youtube-admin-grid">
       <section class="youtube-admin-card">
         <div class="eyebrow">Connection</div>
         <h2>YouTube account</h2>
         <p class="youtube-admin-status ${connected ? 'is-connected' : ''}">${connectionText}</p>
-        <div class="actions"><a class="primary" href="${connectHref}">${connected ? 'Reconnect YouTube' : 'Connect YouTube'} →</a><button class="secondary" id="youtube-admin-refresh" type="button">Refresh status</button></div>
+        <div class="actions"><a class="primary" href="${connectHref}">${connected ? 'Reconnect YouTube' : 'Connect YouTube'} →</a><button class="secondary" id="youtube-admin-refresh" type="button">Refresh status</button><button class="secondary youtube-admin-reconcile" type="button">Sync with YouTube</button></div>
         ${connection.needs_reconnect ? '<p class="youtube-admin-note">Google authorization was revoked or expired. Reconnect to resume uploads.</p>' : ''}
+        <p class="youtube-admin-note">“Sync with YouTube” clears records of videos that no longer exist on the channel (deleted in YouTube Studio) so those reels can be posted again.</p>
       </section>
       <section class="youtube-admin-card">
         <div class="eyebrow">Automatic publishing</div>
-        <h2>${publishing ? 'Enabled' : 'Disabled'}</h2>
-        <p class="youtube-admin-note">${publishing ? 'New eligible Reels will be queued and uploaded publicly, one every 30 minutes.' : 'New Reels are not processed until you enable automatic publishing or retry a failed upload.'}</p>${payload.next_upload_at ? `<p class="youtube-admin-note">Next upload slot: ${safeText(payload.next_upload_at)}</p>` : ''}
-        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}">${publishing ? 'Disable automatic publishing' : 'Enable automatic publishing'}</button>${publishing ? '<button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button>' : ''}<button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button>${failed.length ? '<button class="secondary youtube-admin-reset-failed" type="button">Reset failed & retry</button>' : ''}<button class="secondary youtube-admin-clear-queue" type="button">Stop & clear queue</button>${uploaded.length ? '<button class="secondary youtube-admin-delete-all" type="button">Delete all uploaded videos</button>' : ''}</div>
+        <h2>${publishing ? 'Enabled' : 'Disabled'} <span class="youtube-reel-count">${uploadedCount} / ${totalReels} reels uploaded</span></h2>
+        <p class="youtube-admin-note">${publishing ? `On. Reels that appear on the website from ${payload.auto_publish_since ? safeText(String(payload.auto_publish_since).slice(0, 16).replace('T', ' ')) + ' UTC' : 'now'} onward are posted to YouTube automatically, oldest first.${uploadedCount < totalReels ? ' Reels published before that are not auto-posted — use the list below.' : ''}` : `Off. Post the reels below one at a time. When all ${totalReels} reels are uploaded, turn this on and every new reel will be posted to YouTube automatically as soon as it appears on the website.`}</p>${payload.next_upload_at ? `<p class="youtube-admin-note">Next automatic upload slot: ${safeText(payload.next_upload_at)}</p>` : ''}
+        <div class="actions"><button class="primary youtube-admin-toggle" type="button" data-enabled="${publishing ? 'false' : 'true'}" ${!publishing && uploadedCount < totalReels && totalReels > 0 ? '' : ''}>${publishing ? 'Turn automatic publishing off' : 'Activate automatic publishing'}</button></div>
+        ${!publishing && uploadedCount < totalReels && totalReels > 0 ? `<p class="youtube-admin-note youtube-admin-warn">Tip: ${totalReels - uploadedCount} reel(s) still to upload — you can still turn it on now, it only posts reels published from now on.</p>` : ''}
         ${payload.worker_last_run ? `<p class="youtube-admin-note">Last worker run: ${safeText(payload.worker_last_run.stage || '')} at ${safeText(payload.worker_last_run.at || '')}${payload.worker_last_run.error ? ` — ${safeText(payload.worker_last_run.error)}` : ''}${typeof payload.worker_last_run.processed === 'number' ? ` · processed ${payload.worker_last_run.processed}, failed ${payload.worker_last_run.failed}, remaining ${payload.worker_last_run.remaining}` : ''}</p>` : ''}
       </section>
     </div>
-    <section class="youtube-admin-card youtube-admin-summary"><div class="youtube-admin-stat"><b>${Number(summary.queued) || 0}</b><span>Queued</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploading) || 0}</b><span>Uploading</span></div><div class="youtube-admin-stat"><b>${Number(summary.uploaded) || 0}</b><span>Uploaded</span></div><div class="youtube-admin-stat"><b>${Number(summary.failed) || 0}</b><span>Failed</span></div></section>
-    <section class="youtube-admin-card"><div class="eyebrow">Published</div><h2>Uploaded Reels</h2>${uploaded.length ? uploaded.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No uploaded Reels yet.</p>'}</section>
-    <section class="youtube-admin-card"><div class="eyebrow">Needs attention</div><h2>Failed uploads</h2>${failed.length ? failed.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No failed uploads.</p>'}</section>
-    <section class="youtube-admin-card"><div class="eyebrow">Waiting</div><h2>Queued uploads</h2>${queued.length ? queued.map(youtubeAdminRecordHTML).join('') : '<p class="youtube-admin-note">No queued uploads.</p>'}</section>
+    <section class="youtube-admin-card">
+      <div class="eyebrow">Manual publishing</div>
+      <h2>Reels on the website <span class="youtube-reel-count">${totalReels} reel${totalReels === 1 ? '' : 's'}, oldest first</span></h2>
+      <p class="youtube-admin-note">Click “Post to YouTube” on a reel to upload it now. Each reel is uploaded as a public Short with its first frame as the thumbnail.</p>
+      <div class="youtube-reel-list" id="youtube-reel-list">${websiteReels.length ? websiteReels.map(youtubeWebsiteReelHTML).join('') : '<p class="youtube-admin-note">No reels found on the website.</p>'}</div>
+    </section>
+    <section class="youtube-admin-card">
+      <div class="eyebrow">Maintenance</div>
+      <h2>Queue & cleanup</h2>
+      <div class="actions"><button class="secondary youtube-admin-publish-now" type="button">Publish queued now</button><button class="secondary youtube-admin-reset-failed" type="button" ${failed.length ? '' : 'disabled'}>Reset failed & retry</button><button class="secondary youtube-admin-clear-locks" type="button">Clear stuck locks</button><button class="secondary youtube-admin-clear-queue" type="button">Stop & clear queue</button>${uploaded.length ? '<button class="secondary youtube-admin-delete-all" type="button">Delete all uploaded videos</button>' : ''}</div>
+      <p class="youtube-admin-note">Queued: ${Number(summary.queued) || 0} · Uploading: ${Number(summary.uploading) || 0} · Uploaded: ${Number(summary.uploaded) || 0} · Failed: ${Number(summary.failed) || 0}</p>
+      ${failed.length ? `<h3 class="youtube-admin-subhead">Failed uploads</h3>${failed.map(youtubeAdminRecordHTML).join('')}` : ''}
+      ${queued.length ? `<h3 class="youtube-admin-subhead">Queued uploads</h3>${queued.map(youtubeAdminRecordHTML).join('')}` : ''}
+    </section>
   </section>`
 }
 
@@ -2235,6 +2268,73 @@ async function fetchYouTubeAdmin() {
 
 function bindYouTubeAdmin() {
   document.querySelector('#youtube-admin-refresh')?.addEventListener('click', () => renderYouTubeAdminPage())
+  // Per-reel manual upload ("Post to YouTube"): starts the background worker
+  // for that reel and polls until it is uploaded (or has failed).
+  document.querySelectorAll('.youtube-reel-post').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const mediaId = button.dataset.mediaId
+      if (!mediaId) return
+      const row = button.closest('.youtube-reel')
+      button.disabled = true
+      button.textContent = 'Uploading…'
+      const statusEl = row?.querySelector('.youtube-reel-status')
+      const setRowStatus = (text, cls) => { if (statusEl) { statusEl.textContent = text; statusEl.className = `youtube-reel-status is-${cls}` } }
+      setRowStatus('Uploading…', 'uploading')
+      try {
+        const response = await adminFetch('/.netlify/functions/youtube-admin', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ action: 'post-now', media_id: mediaId }),
+        })
+        const payload = await response.json().catch(() => ({}))
+        if (!response.ok || !payload.ok) throw new Error(payload.error || 'Upload failed.')
+        // The upload runs in the background worker (download + upload + poster
+        // thumbnail, usually 20-90 s). Poll the reel's state until it settles.
+        const deadline = Date.now() + 6 * 60 * 1000
+        let finalStatus = ''
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 3000))
+          let state = null
+          try {
+            const check = await fetchYouTubeAdmin()
+            state = (check.website_reels || []).find((r) => String(r.instagram_media_id) === String(mediaId))
+          } catch { continue }
+          const status = state?.status || ''
+          if (status === 'uploaded') { finalStatus = 'uploaded'; break }
+          if (status === 'failed' && state?.last_error) { finalStatus = 'failed'; setRowStatus('Failed', 'failed'); throw new Error(state.last_error) }
+          if (status === 'not-uploaded' && Date.now() - (deadline - 6 * 60 * 1000) > 15000) { finalStatus = 'failed'; throw new Error('The upload did not start. Please try again.') }
+        }
+        if (finalStatus === 'uploaded') showToast('Uploaded to YouTube.')
+        else showToast('Still uploading — refresh in a moment to check.')
+      } catch (error) {
+        showToast(String(error?.message || error))
+      }
+      await renderYouTubeAdminPage()
+    })
+  })
+  // "Sync with YouTube": drop records whose YouTube video was deleted.
+  document.querySelector('.youtube-admin-reconcile')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    button.textContent = 'Checking…'
+    try {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ action: 'reconcile-uploaded' }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'Could not check YouTube.')
+      showToast(`Checked ${result.checked ?? 0} uploaded video(s): ${result.removed?.length ?? 0} no longer on YouTube, ${result.kept?.length ?? 0} still there.`)
+      await renderYouTubeAdminPage()
+    } catch (error) {
+      showToast(String(error?.message || error))
+      button.disabled = false
+      button.textContent = 'Sync with YouTube'
+    }
+  })
   document.querySelector('.youtube-admin-publish-now')?.addEventListener('click', async (event) => {
     const button = event.currentTarget
     button.disabled = true
