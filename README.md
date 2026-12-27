@@ -220,7 +220,11 @@ callback URL `https://echoshifters.com/.netlify/functions/ig-webhook`; set
   topic on the site. Only these topics are recognized: `#ai`, `#arts`,
   `#business`, `#culture`, `#economy`, `#finance`, `#health`, `#lifestyle`,
   `#markets`, `#politics`, `#science`, `#sports`, `#technology`,
-  `#environment`.
+  `#environment`, `#wellness`.
+- **Site topics.** The journal has index pages for these topics: AI, Business,
+  Finance, Lifestyle, Politics, Science, Technology and Wellness. Reels are filed
+  under one of: AI, Politics, Business, Finance, Technology, Science, Wellness,
+  Lifestyle.
 - **Reels and carousel posts work.** A carousel album becomes a multi-slide
   story; a video/reel becomes a slide with an inline player.
 - **Code changes can also deploy themselves.** Run `npm run deploy:watch` and

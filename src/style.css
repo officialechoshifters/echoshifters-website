@@ -156,3 +156,6 @@
 #clerk-auth .cl-footerItem,#clerk-auth .cl-footerItem *,#clerk-auth .cl-footerItem span,#clerk-auth .cl-footer{color:#a9b4af!important}
 #clerk-auth .cl-footerActionText{color:#a9b4af!important}
 #clerk-auth .cl-footerActionLink,#clerk-auth .cl-footerActionLink *{color:#2fc9c3!important}
+
+/* Hidden slide counter (single-slide reels show no counter) */
+.slide-label[hidden]{display:none}

@@ -72,11 +72,38 @@ export default async (req) => {
     })
   }
 
+  // Admin capability: ?set_topics=<mediaId>:<Topic>|<mediaId>:<Topic>
+  // Sets the topic of specific mirror entries (reels or carousels) precisely.
+  // The topic must be a known topic (the six reel topics plus Wellness and
+  // Lifestyle, or a catalog carousel topic). Entries not listed are untouched.
+  const setTopicsRaw = url.searchParams.get('set_topics') || ''
+  if (setTopicsRaw) {
+    const existing = await readIndex()
+    const allowed = new Set(['AI', 'Politics', 'Business', 'Finance', 'Technology', 'Science', 'Wellness', 'Lifestyle', 'Culture', 'Health', 'Sports', 'Environment'])
+    const changes = []
+    const skipped = []
+    for (const pair of setTopicsRaw.split('|').map((s) => s.trim()).filter(Boolean)) {
+      const at = pair.lastIndexOf(':')
+      const id = pair.slice(0, at).trim()
+      const topic = pair.slice(at + 1).trim()
+      if (at < 0 || !id) { skipped.push({ pair, reason: 'bad-format' }); continue }
+      if (!allowed.has(topic)) { skipped.push({ id, topic, reason: 'unknown-topic' }); continue }
+      const entry = existing.find((e) => String(e.id) === id || String(e.post?.media_id || '') === id)
+      if (!entry) { skipped.push({ id, reason: 'not-found' }); continue }
+      if ((entry.topic || '') !== topic) {
+        changes.push({ id: entry.id, from: entry.topic || '', to: topic })
+        entry.topic = topic
+      }
+    }
+    if (changes.length) await writeIndex(existing)
+    return new Response(JSON.stringify({ changed: changes, skipped }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+
   // Admin capability: ?retopic_reels=1 rewrites the topic of every reel in the
-  // mirror to one of the six allowed reel topics (AI, Politics, Business,
-  // Finance, Technology, Science). A reel that already carries one of them keeps
-  // it; any other label (Environment, Culture, Science+Environment, empty) is
-  // derived from its caption. Carousels are not touched.
+  // mirror to one of the allowed reel topics (AI, Politics, Business, Finance,
+  // Technology, Science, Wellness, Lifestyle). A reel that already carries one
+  // of them keeps it; any other label (Environment, Culture, Health, Sports,
+  // empty) is derived from its caption. Carousels are not touched.
   if (url.searchParams.get('retopic_reels') === '1') {
     const existing = await readIndex()
     const [{ reelTopicFromCaption, isReelTopicAllowed }] = await Promise.all([import('./_shared/ig-utils.mjs')])

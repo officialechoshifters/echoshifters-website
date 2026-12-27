@@ -112,19 +112,21 @@ export async function writeDeletedMediaIds(records) {
   await store().setJSON(TOMBSTONES_KEY, { ids: [...byId.values()].slice(-TOMBSTONES_CAP) })
 }
 
-// Topics a reel can carry. Reels are hand-made and filed by hand: the six
-// topics below are the only ones allowed (no Culture, Health, Sports,
-// Environment or Lifestyle), and a caption that matches none gets the default.
-export const REEL_TOPICS = ['AI', 'Politics', 'Business', 'Finance', 'Technology', 'Science']
+// Topics a reel can carry. Reels are hand-made and filed by hand: the topics
+// below are the only ones allowed, and a caption that matches none gets the
+// default. (Mirrors REEL_TOPICS in the site.)
+export const REEL_TOPICS = ['AI', 'Politics', 'Business', 'Finance', 'Technology', 'Science', 'Wellness', 'Lifestyle']
 export const REEL_DEFAULT_TOPIC = 'Technology'
 
-// Keyword hints used when a caption does not name one of the six topics
-// directly. Ordered: the first topic with a matching keyword wins.
+// Keyword hints used when a caption does not name one of the topics directly.
+// Ordered: the first topic with a matching keyword wins.
 const REEL_TOPIC_HINTS = [
   ['AI', ['artificial intelligence', 'chatbot', 'machine learning', 'neural', 'robot', 'algorithm', 'software sent']],
   ['Politics', ['election', 'vote', 'voters', 'government', 'policy', 'president', 'parliament', 'senate', 'political', 'minister', 'lawmakers']],
   ['Finance', ['stock', 'stocks', 'markets', 'market', 'inflation', 'interest rate', 'bond', 'invest', 'investor', 'price', 'prices', 'bank', 'economy', 'gdp', 'dollar', 'euro', 'tariff', 'trade']],
   ['Business', ['company', 'companies', 'ceo', 'startup', 'corporate', 'earnings', 'retail', 'brand', 'factory', 'business', 'firm', 'merger', 'acquisition']],
+  ['Wellness', ['wellness', 'wellbeing', 'well-being', 'mental health', 'meditation', 'mindfulness', 'workout', 'exercise', 'fitness', 'nutrition', 'diet', 'yoga', 'therapy', 'stress', 'burnout', 'hydration', 'supplement', 'longevity', 'immunity']],
+  ['Lifestyle', ['lifestyle', 'travel', 'fashion', 'interior', 'home decor', 'cooking', 'recipe', 'fashion trend', 'minimalism', 'slow living', 'work-life', 'workation', 'digital nomad', 'hobby', 'vacation', 'holiday', 'weekend']],
   ['Science', ['study', 'studies', 'research', 'researcher', 'researchers', 'scientist', 'scientists', 'experiment', 'brain', 'sleep', 'memory', 'tree', 'trees', 'species', 'dna', 'gene', 'genes', 'climate', 'lake', 'lakes', 'cell', 'cells', 'university', 'laboratory', 'lab', 'physics', 'biology', 'chemistry', 'space', 'planet', 'methane', 'ecosystem', 'protein', 'virus', 'vaccine', 'disease', 'health']],
   ['Technology', ['chip', 'chips', 'phone', 'software', 'internet', 'computer', 'app', 'digital', 'cyber', 'data center', 'device', 'gadget', 'tech']],
 ]
@@ -163,11 +165,11 @@ export function isReelTopicAllowed(topic) {
   return REEL_TOPICS.includes(String(topic || '').trim())
 }
 
-const TOPIC_CATALOG = ['AI', 'Business', 'Culture', 'Finance', 'Health', 'Lifestyle', 'Politics', 'Science', 'Sports', 'Technology', 'Environment']
+const TOPIC_CATALOG = ['AI', 'Business', 'Culture', 'Finance', 'Health', 'Lifestyle', 'Politics', 'Science', 'Sports', 'Technology', 'Wellness', 'Environment']
 
 // Pre-merge labels still seen on older captions resolve to the topic that
 // absorbed them (ARTS -> CULTURE, ECONOMY -> BUSINESS, MARKETS -> FINANCE).
-const TOPIC_ALIASES = { arts: 'Culture', economy: 'Business', markets: 'Finance' }
+const TOPIC_ALIASES = { arts: 'Culture', economy: 'Business', markets: 'Finance', wellbeing: 'Wellness', 'well-being': 'Wellness' }
 
 // Pulls topics from Instagram hashtags (e.g. "#AI #Markets") and the
 // category heading used by our posts (e.g. "AI & BUSINESS:").
