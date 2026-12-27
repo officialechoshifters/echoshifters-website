@@ -174,6 +174,17 @@ try {
   const targeted = await publish.processYouTubeQueue({ force: true, maxMs: 10000, targetId: 'r-newest' })
   check('targetId uploads exactly the requested reel despite the spacing window', targeted.processed.length === 1 && targeted.processed[0].media_id === 'r-newest')
 
+  // --- 3b. manual target also works when automatic publishing is OFF ---
+  st = memoryStore(); publish.youtubePublishTestHooks.store = st
+  uploads = []; thumbnails = []
+  await publish.saveYouTubeSettings({ autoPublish: false })
+  await publish.queueReelsFromItems([reels[0]])
+  const manualOff = await publish.processYouTubeQueue({ maxMs: 10000, targetId: 'r-newest' })
+  check('manual post (targetId) runs even with auto publishing off', manualOff.processed.length === 1 && manualOff.processed[0].media_id === 'r-newest')
+  // ...while a plain pass (no target) stays skipped while auto publishing is off
+  const skippedOff = await publish.processYouTubeQueue({ maxMs: 10000 })
+  check('plain pass is skipped when auto publishing is off', skippedOff.skipped === 'automatic-publishing-disabled')
+
   // --- 4. reconcile removes records whose video was deleted on YouTube ---
   st = memoryStore(); publish.youtubePublishTestHooks.store = st
   await st.setJSON('youtube/records/a', { instagram_media_id: 'a', status: 'uploaded', youtube_video_id: 'live-1' })

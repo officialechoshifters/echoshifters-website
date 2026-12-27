@@ -116,6 +116,8 @@ async function websiteReelsWithState(records) {
         permalink: entry.permalink || '',
         poster: entry.slides?.[0]?.poster || entry.slides?.[0]?.file || '',
         status: record?.status || 'not-uploaded',
+        attempts: Number(record?.attempts) || 0,
+        last_attempt_at: record?.last_attempt_at || '',
         youtube_video_id: record?.youtube_video_id || '',
         uploaded_at: record?.uploaded_at || '',
         last_error: record?.last_error || '',
@@ -210,6 +212,10 @@ export default async (request) => {
     // for the result.
     const mediaId = String(body.media_id || body.instagram_media_id || '').trim()
     if (!mediaId) return json({ ok: false, error: 'missing-media-id' }, 400)
+    // A stale lock left by an interrupted attempt would make the worker skip
+    // the reel — the operator's click is an explicit override, so clear any
+    // lock for this reel first.
+    await youtubeStore().delete(`youtube/locks/${encodeURIComponent(mediaId)}`).catch(() => {})
     const prepared = await prepareReelForUpload(mediaId)
     if (!prepared.ok) return json({ ok: false, error: prepared.error || 'Could not prepare the upload.', record: prepared.record ? normalizeRecord(prepared.record) : null }, prepared.status || 400)
     const triggered = await triggerPublishingWorker(request, mediaId)

@@ -2109,16 +2109,22 @@ function youtubeAdminRecordHTML(record) {
 function youtubeWebsiteReelHTML(reel, index) {
   const id = safeText(reel.instagram_media_id)
   const status = String(reel.status || 'not-uploaded')
-  const statusLabel = status === 'uploaded' ? 'Uploaded' : status === 'failed' ? 'Failed' : status === 'queued' || status === 'uploading' ? 'Uploading…' : 'Not uploaded'
+  const lastAttemptMs = reel.last_attempt_at ? Date.parse(reel.last_attempt_at) : 0
+  // A record that is "queued" but was attempted a while ago (or never) is not
+  // actually uploading anymore — the worker died or was skipped — so let the
+  // operator start it again instead of showing an endless "Uploading…".
+  const stale = (status === 'queued' || status === 'uploading') && (!lastAttemptMs || Date.now() - lastAttemptMs > 10 * 60 * 1000)
+  const uploading = (status === 'queued' || status === 'uploading') && !stale
+  const statusLabel = status === 'uploaded' ? 'Uploaded' : status === 'failed' ? 'Failed' : uploading ? 'Uploading…' : status === 'queued' || status === 'uploading' ? 'Not uploaded' : 'Not uploaded'
   const date = reel.instagram_timestamp ? new Date(reel.instagram_timestamp).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
   const yt = reel.youtube_video_id ? `<a class="youtube-reel-yt" href="https://www.youtube.com/watch?v=${encodeURIComponent(reel.youtube_video_id)}" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>` : ''
   const error = reel.last_error ? `<p class="youtube-admin-error">${safeText(reel.last_error)}</p>` : ''
   const action = status === 'uploaded'
     ? `<span class="youtube-reel-done">✓ ${safeText((reel.uploaded_at || '').slice(0, 10))}</span>${yt}`
-    : `<button class="primary youtube-reel-post" type="button" data-media-id="${id}" ${status === 'queued' || status === 'uploading' ? 'disabled' : ''}>${status === 'failed' ? 'Try again' : 'Post to YouTube'} →</button>`
+    : `<button class="primary youtube-reel-post" type="button" data-media-id="${id}" ${uploading ? 'disabled' : ''}>${uploading ? 'Uploading…' : status === 'failed' ? 'Try again' : 'Post to YouTube'} →</button>`
   return `<article class="youtube-reel" data-status="${safeText(status)}">
     <span class="youtube-reel-num">${index + 1}</span>
-    <span class="youtube-reel-main"><strong>${safeText(reel.title || id)}</strong><span class="youtube-reel-meta">${safeText(date)}${reel.topic ? ` · ${safeText(reel.topic)}` : ''} · <span class="youtube-reel-status is-${safeText(status)}">${safeText(statusLabel)}</span></span>${error}</span>
+    <span class="youtube-reel-main"><strong>${safeText(reel.title || id)}</strong><span class="youtube-reel-meta">${safeText(date)}${reel.topic ? ` · ${safeText(reel.topic)}` : ''} · <span class="youtube-reel-status is-${safeText(uploading ? 'uploading' : status)}">${safeText(statusLabel)}</span></span>${error}</span>
     <span class="youtube-reel-actions">${action}</span>
   </article>`
 }

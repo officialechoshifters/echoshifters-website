@@ -585,7 +585,7 @@ export async function processYouTubeQueue(options = {}) {
   const startedAt = nowMs()
   const maxMs = typeof options.maxMs === 'number' && options.maxMs >= 0 ? options.maxMs : 20000
   const settings = await readYouTubeSettings()
-  if (!settings.autoPublish && !options.force) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
+  if (!settings.autoPublish && !options.force && !options.targetId) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
   const itemById = new Map((options.items || []).map((item) => [String(item.id), item]))
   const records = await readYouTubeRecords()
   // Order: OLDEST REEL FIRST (by when it was posted to Instagram), so the
@@ -753,7 +753,7 @@ export async function reconcileUploadedYouTubeRecords(options = {}) {
 
 export async function runYouTubePublishingPass(options = {}) {
   const settings = await readYouTubeSettings()
-  if (!settings.autoPublish && !options.force) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
+  if (!settings.autoPublish && !options.force && !options.targetId) return { ok: true, skipped: 'automatic-publishing-disabled', processed: [], failed: [] }
   const items = options.items || []
   if (items.length) await queueReelsFromItems(items, options)
   return processYouTubeQueue(options)
