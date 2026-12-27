@@ -737,7 +737,8 @@ export async function reconcileUploadedYouTubeRecords(options = {}) {
     const response = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=id&id=${encodeURIComponent(ids)}`, { headers: { authorization: `Bearer ${accessToken}` } })
     if (!response.ok) {
       const body = await response.json().catch(() => ({}))
-      return { checked: i, removed, kept, error: `YouTube API error ${response.status}${body?.error?.message ? `: ${body.error.message}` : ''}` }
+      const insufficient = response.status === 403 && /insufficient|scope|permission/i.test(JSON.stringify(body || {}))
+      return { checked: i, removed, kept, error: insufficient ? 'The YouTube connection only has the upload permission; click “Reconnect YouTube” once to also allow checking the channel, or use “Clear uploaded records”.' : `YouTube API error ${response.status}${body?.error?.message ? `: ${body.error.message}` : ''}` }
     }
     const body = await response.json().catch(() => ({}))
     const live = new Set((body.items || []).map((it) => String(it.id)))

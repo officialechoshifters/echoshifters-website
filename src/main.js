@@ -2146,9 +2146,9 @@ function youtubeAdminHTML(payload) {
         <div class="eyebrow">Connection</div>
         <h2>YouTube account</h2>
         <p class="youtube-admin-status ${connected ? 'is-connected' : ''}">${connectionText}</p>
-        <div class="actions"><a class="primary" href="${connectHref}">${connected ? 'Reconnect YouTube' : 'Connect YouTube'} →</a><button class="secondary" id="youtube-admin-refresh" type="button">Refresh status</button><button class="secondary youtube-admin-reconcile" type="button">Sync with YouTube</button></div>
+        <div class="actions"><a class="primary" href="${connectHref}">${connected ? 'Reconnect YouTube' : 'Connect YouTube'} →</a><button class="secondary" id="youtube-admin-refresh" type="button">Refresh status</button><button class="secondary youtube-admin-reconcile" type="button">Sync with YouTube</button><button class="secondary youtube-admin-reset-uploaded" type="button">Clear uploaded records</button></div>
         ${connection.needs_reconnect ? '<p class="youtube-admin-note">Google authorization was revoked or expired. Reconnect to resume uploads.</p>' : ''}
-        <p class="youtube-admin-note">“Sync with YouTube” clears records of videos that no longer exist on the channel (deleted in YouTube Studio) so those reels can be posted again.</p>
+        <p class="youtube-admin-note">“Sync with YouTube” clears records of videos that no longer exist on the channel (deleted in YouTube Studio) so those reels can be posted again. If it says the connection lacks permission, click “Reconnect YouTube” once (it re-authorises the full scope), or use “Clear uploaded records” to mark every reel as not uploaded again.</p>
       </section>
       <section class="youtube-admin-card">
         <div class="eyebrow">Automatic publishing</div>
@@ -2312,6 +2312,30 @@ function bindYouTubeAdmin() {
       }
       await renderYouTubeAdminPage()
     })
+  })
+  // "Clear uploaded records": mark every reel as not uploaded again (after
+  // deleting the videos by hand in YouTube Studio).
+  document.querySelector('.youtube-admin-reset-uploaded')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    if (!window.confirm('Mark every reel as not uploaded again? Use this only if you deleted the videos on YouTube. Nothing is deleted from YouTube.')) return
+    button.disabled = true
+    button.textContent = 'Clearing…'
+    try {
+      const response = await adminFetch('/.netlify/functions/youtube-admin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ action: 'reset-uploaded-records' }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(result.error || 'Could not clear the records.')
+      showToast(`Cleared ${result.removed ?? 0} uploaded record(s). All reels can be posted again.`)
+      await renderYouTubeAdminPage()
+    } catch (error) {
+      showToast(String(error?.message || error))
+      button.disabled = false
+      button.textContent = 'Clear uploaded records'
+    }
   })
   // "Sync with YouTube": drop records whose YouTube video was deleted.
   document.querySelector('.youtube-admin-reconcile')?.addEventListener('click', async (event) => {

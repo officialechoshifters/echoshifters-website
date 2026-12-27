@@ -223,6 +223,20 @@ export default async (request) => {
     return json({ ok: !result.error, ...result }, result.error ? 502 : 200)
   }
 
+  if (action === 'reset-uploaded-records') {
+    // Deletes every "uploaded" record locally, without asking YouTube. Used
+    // after deleting the videos by hand in YouTube Studio (when the YouTube
+    // connection only has the upload scope and cannot list the channel).
+    const records = await readYouTubeRecords()
+    const uploadedRecords = records.filter((r) => r.status === 'uploaded' || r.youtube_video_id)
+    let removed = 0
+    for (const r of uploadedRecords) {
+      await youtubeStore().delete(`youtube/records/${encodeURIComponent(String(r.instagram_media_id))}`).catch(() => {})
+      removed++
+    }
+    return json({ ok: true, removed })
+  }
+
   if (action === 'retry') {
     const mediaId = String(body.media_id || body.instagram_media_id || '').trim()
     if (!mediaId) return json({ error: 'missing-media-id' }, 400)
